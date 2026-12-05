@@ -69,9 +69,9 @@
     <Table.Root class="text-xs" aria-label={SECTIONS[section]}>
       <Table.Header>
         <Table.Row class="hover:bg-transparent">
-          <Table.Head class="h-7 w-8 px-0 font-normal"
-            ><span class="sr-only">Query</span></Table.Head
-          >
+          <Table.Head class="h-7 w-8 px-0 font-normal">
+            <span class="sr-only">Query</span>
+          </Table.Head>
           <Table.Head class="h-7 px-0 font-normal text-muted-foreground uppercase">
             <span aria-hidden="true">{SECTIONS[section]}</span>
             <span class="sr-only">Name</span>

@@ -49,8 +49,10 @@
                 type="button"
                 class="w-full cursor-pointer py-1.5 text-left font-mono outline-none aria-pressed:font-semibold focus-visible:ring-2 focus-visible:ring-ring/50"
                 aria-pressed={view.galaxy.value === galaxy}
-                onclick={() => view.select(galaxy)}><GalaxyName {galaxy} /></button
+                onclick={() => view.select(galaxy)}
               >
+                <GalaxyName {galaxy} />
+              </button>
             </Table.Cell>
           </Table.Row>
         {/each}
@@ -62,8 +64,10 @@
     size="xs"
     disabled={loading || !csv}
     href={csv}
-    download="alphauniverse-selection.csv">Export as CSV</Button
+    download="alphauniverse-selection.csv"
   >
+    Export as CSV
+  </Button>
   {#if error}
     <p role="alert" class="text-destructive">{error?.message}</p>
   {/if}

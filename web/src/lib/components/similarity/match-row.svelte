@@ -32,9 +32,9 @@
       onclick={() => view.select(galaxy)}
       class="w-fit cursor-pointer rounded-sm text-left text-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
     >
-      <GalaxyName {galaxy} />: {similarity.total(score)}<span class="sr-only"
-        >, search from this galaxy</span
-      >
+      <GalaxyName {galaxy} />: {similarity.total(score)}<span class="sr-only">
+        , search from this galaxy
+      </span>
     </button>
     {#if view.open.current.images}
       <div class="grid max-w-2xl gap-5 md:grid-cols-2">

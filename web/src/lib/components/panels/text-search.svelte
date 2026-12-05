@@ -51,16 +51,20 @@
       type="submit"
       size="sm"
       class="disabled:pointer-events-auto disabled:cursor-not-allowed"
-      disabled={draft.trim() === ''}>Search</Button
+      disabled={draft.trim() === ''}
     >
+      Search
+    </Button>
     {#if results.data && !results.isError}
       <Button
         variant="secondary"
         size="sm"
         disabled={results.isPlaceholderData}
         href={download}
-        download="alphauniverse-text-search.ecsv">Export as ECSV</Button
+        download="alphauniverse-text-search.ecsv"
       >
+        Export as ECSV
+      </Button>
     {/if}
   </form>
 

@@ -34,8 +34,10 @@
       size="sm"
       disabled={similarity.stale}
       href={download}
-      download="alphauniverse-search.ecsv">Export as ECSV</Button
+      download="alphauniverse-search.ecsv"
     >
+      Export as ECSV
+    </Button>
   {/if}
 </div>
 {#if similarity.wholeResult}
