@@ -1,0 +1,88 @@
+[project]
+name = "alphauniverse-web"
+version = "0.0.1"
+description = "Website for alphaUniverse"
+readme = "README.md"
+authors = [
+    { name = "Hanbang Wu", email = "hanbang.wu@mail.utoronto.ca" },
+    { name = "Biprateep Dey", email = "b.dey@utoronto.ca" },
+    { name = "Nolan Koblischke", email = "nolan.koblischke@mail.utoronto.ca" },
+    { name = "Joshua Speagle", email = "j.speagle@utoronto.ca" },
+]
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    { include-group = "server" },
+    "httpx>=0.28.1",
+    "import-linter>=2.16",
+    "pytest>=9.1.1",
+    "ruff>=0.16.10",
+    "threadpoolctl>=3.7.0",
+]
+server = ["alphauniverse[text]", "fastapi[standard]>=0.142.2", "modal>=1.6.1"]
+build = [
+    { include-group = "server" },
+    "alphauniverse[build]",
+    "scipy>=1.18.1",
+    "umap-learn>=0.5.12",
+]
+docs = [
+    "bokeh>=3.10.0",
+    "furo>=2025.12.19",
+    "sphinx>=9.1.0",
+    "sphinxcontrib-bibtex>=2.7.0",
+    "sphinxcontrib-openapi>=0.10.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+alphauniverse = { git = "https://github.com/hanbangwu/alphauniverse", branch = "library" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q --strict-markers --import-mode=importlib"
+norecursedirs = [
+    "*.egg",
+    ".*",
+    "_darcs",
+    "CVS",
+    "dist",
+    "node_modules",
+    "venv",
+    "{arch}",
+]
+
+[tool.importlinter]
+root_packages = ["alphauniverse", "server"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "The server imports no build code"
+type = "forbidden"
+source_modules = ["server.main"]
+forbidden_modules = [
+    "alphauniverse.build",
+    "alphauniverse.*.build",
+    "server.*.build",
+    "fla",
+    "kernels",
+    "matplotlib",
+    "scipy",
+    "sklearn",
+    "torchvision",
+    "umap",
+    "wandb",
+]
+
+[tool.pyright]
+venvPath = "."
+venv = ".venv"
+pythonVersion = "3.12"
+
+[tool.ruff.lint]
+extend-select = ["FIX"]
