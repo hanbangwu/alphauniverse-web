@@ -110,7 +110,7 @@ serving_image = (
     modal.Image.debian_slim(python_version="3.12")
     .apt_install("git")
     .uv_sync(groups=["server"], extra_options="--no-dev")
-    .env(environment | {"HF_HUB_OFFLINE": "1"})
+    .env(environment)
     .add_local_python_source("server")
 )
 

@@ -97,7 +97,7 @@ Neighborhoods
 Are a galaxy's nearest galaxies like it, and does one vector per galaxy show them? ``neighbor_quality`` asks two things of the stored :term:`token embeddings <token embedding>` and :term:`AION prediction embeddings <AION prediction embedding>`, cut to their first 256 components, of their :term:`joint embeddings <joint embedding>` over all modes, of the token one's first 1,408, 704 and 352 principal components, and of AION's :term:`mean embeddings <mean embedding>`:
 
 * how much of each mode's search top 10 the Euclidean top 10 of its gallery vectors keeps, and of full-object search each joint embedding's and principal-component cut's, for 2,000 queries against every galaxy;
-* how much of each galaxy's 15 and 100 nearest, by full-object search at the same place in either space or by the cosine of mean embeddings, a map keeps nearest: a UMAP map built from each galaxy's 14 nearest by the token search, UMAP maps of the joint embeddings and the principal-component cuts, and the site's :term:`parametric UMAP` map of mean embeddings.
+* how much of each galaxy's 15 and 100 nearest, by full-object search at any position in either space or by the cosine of mean embeddings, a map keeps nearest: a UMAP map built from each galaxy's 14 nearest by the token search, UMAP maps of the joint embeddings and the principal-component cuts, and the site's :term:`parametric UMAP` map of mean embeddings.
 
 .. bokeh-plot::
    :source-position: none

@@ -15,6 +15,7 @@ from server.dataset.dataset import fitted, spectrum, table, table_columns
 def test_fitted_amplitude_weights_unmasked_samples_by_inverse_variance(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """The fitted amplitude ignores masked and zero-weight samples and weights the rest by inverse variance."""
     shape = np.linspace(1.0, 2.0, len(AION_SPECTRUM_GRID))
     at = 2000
     cell = {
@@ -42,6 +43,7 @@ def test_fitted_amplitude_weights_unmasked_samples_by_inverse_variance(
 def test_table_keeps_numeric_catalog_columns(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """The catalog table drops identifiers and bookkeeping columns."""
     rows = Dataset.from_dict(
         {
             TABLE_VALUE_COLUMNS[0]: [0.5, None],
@@ -83,5 +85,6 @@ def stored(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_unmatched_survey_has_no_spectrum(stored: None) -> None:
+    """A survey without a match has no spectrum, and masked samples are dropped."""
     assert spectrum(0, "desi") is None
     assert spectrum(0, "sdss").column("wavelength").to_pylist() == [4000.0]

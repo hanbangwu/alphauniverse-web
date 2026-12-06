@@ -65,7 +65,7 @@ Run the tests and linters
    uv run lint-imports
    cd web && bun run lint && bun run check
 
-Tests need no Modal, GPU or network. Each run replaces ``.fixtures`` with the fixture.
+Tests need no Modal, GPU or network.
 
 Run a benchmark
 ---------------

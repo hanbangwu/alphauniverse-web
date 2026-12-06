@@ -8,7 +8,6 @@
   import { Button } from '$lib/components/ui/button'
   import { Spinner } from '$lib/components/ui/spinner'
   import { loginQuery, pointsQuery, propertiesQuery } from '$lib/data/queries'
-  import { POINT_SETS, type PointSet } from '$lib/labels'
   import { AppState, setApp } from '$lib/state/app.svelte'
   import { MosaicState } from '$lib/state/mosaic.svelte'
   import { setParams } from '$lib/state/params.svelte'
@@ -33,7 +32,7 @@
 
   createQuery(
     () => ({
-      ...pointsQuery(mosaic, Object.keys(POINT_SETS)[0] as PointSet),
+      ...pointsQuery(mosaic),
       enabled: login.isSuccess
     }),
     () => queries

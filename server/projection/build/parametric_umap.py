@@ -1,9 +1,8 @@
 from collections.abc import Iterator
-from typing import NamedTuple
+from typing import Any, NamedTuple, Protocol
 
 import numpy as np
 import pyarrow.compute as pc
-import pyarrow.parquet as pq
 import torch
 import torch.nn.functional as F
 from alphauniverse.config import (
@@ -16,14 +15,15 @@ from alphauniverse.config import (
     WANDB_PROJECT,
     device,
 )
-from alphauniverse.encoding.store import object_ids, source
+from alphauniverse.encoding.store import ENCODED_STORE, object_ids
 from sklearn.model_selection import train_test_split
 from torch import nn
 from tqdm import tqdm
 from umap import UMAP
 from umap.umap_ import find_ab_params, fuzzy_simplicial_set
 
-from server.config import POINTS, points, server_artifact
+from server.config import points, server_artifact
+from server.projection.store import FULL_POINTS_STORE, MEAN_POINTS_STORE
 
 BATCH = 1024
 EPOCHS = 20
@@ -33,6 +33,27 @@ NEGATIVES = 5
 SAMPLE = 5_000_000
 VALIDATION = 0.3
 CURVE_A, CURVE_B = find_ab_params(1.0, MIN_DIST)
+
+
+class UmapWeights(Protocol):
+    """The parametric UMAP network that ``generate_projections`` fits."""
+
+    def weights(self) -> dict[str, Any]:
+        """``dim``, the network's input width, and ``state``, its state dict."""
+        ...
+
+    def save(self, weights: dict[str, Any]) -> None: ...
+
+
+class UmapWeightFiles:
+    def weights(self) -> dict[str, Any]:
+        return torch.load(server_artifact("parametric_umap"), map_location=device())
+
+    def save(self, weights: dict[str, Any]) -> None:
+        torch.save(weights, server_artifact("parametric_umap"))
+
+
+UMAP_WEIGHTS_STORE: UmapWeights = UmapWeightFiles()
 
 
 class ParametricUMAP(nn.Module):
@@ -63,11 +84,11 @@ CHUNK = 128
 
 def stream() -> Iterator[tuple[np.ndarray, np.ndarray, np.ndarray]]:
     for survey in STORE_COLUMNS:
-        start = 0
-        for stored in source("encoded").to_batches(columns=[survey], batch_size=CHUNK):
-            valid = stored.column(survey).is_valid()
-            batch = stored.filter(valid)
-            cells = batch.column(survey)
+        column = ENCODED_STORE.cells(survey).combine_chunks()
+        for start in range(0, len(column), CHUNK):
+            stored = column.slice(start, CHUNK)
+            valid = stored.is_valid()
+            cells = stored.filter(valid)
             offsets = np.asarray(cells.offsets, dtype=np.intp)
             yield (
                 start + np.flatnonzero(valid.to_numpy(zero_copy_only=False)),
@@ -76,7 +97,6 @@ def stream() -> Iterator[tuple[np.ndarray, np.ndarray, np.ndarray]]:
                     -1, AION_EMBEDDING_DIM
                 ),
             )
-            start += stored.num_rows
 
 
 class Graph(NamedTuple):
@@ -190,18 +210,14 @@ def fit_parametric_umap(training: np.ndarray, validation: np.ndarray) -> Paramet
                 }
             )
 
-    torch.save(
-        {"dim": training.shape[1], "state": model.state_dict()},
-        server_artifact("parametric_umap"),
-    )
+    UMAP_WEIGHTS_STORE.save({"dim": training.shape[1], "state": model.state_dict()})
     return model.eval()
 
 
 def embedding_count() -> int:
-    table = source("encoded").to_table(columns=list(STORE_COLUMNS))
     return sum(
-        pc.sum(pc.list_value_length(column), min_count=0).as_py()
-        for column in table.columns
+        pc.sum(pc.list_value_length(ENCODED_STORE.cells(survey)), min_count=0).as_py()
+        for survey in STORE_COLUMNS
     )
 
 
@@ -242,15 +258,10 @@ def generate_projections() -> None:
     model = fit_parametric_umap(sampled[: len(training)], sampled[len(training) :])
     del sampled
 
-    pq.write_table(
-        points(identifiers, model.transform(mean)),
-        server_artifact("mean_points"),
-        compression="zstd",
-    )
+    with MEAN_POINTS_STORE.writer() as writer:
+        writer.write_table(points(identifiers, model.transform(mean)))
 
-    with pq.ParquetWriter(
-        server_artifact("full_points"), POINTS, compression="zstd"
-    ) as writer:
+    with FULL_POINTS_STORE.writer() as writer:
         for galaxies, offsets, values in tqdm(stream(), desc="project"):
             owner = np.repeat(galaxies, np.diff(offsets))
             writer.write_table(points(identifiers.take(owner), model.transform(values)))

@@ -7,7 +7,6 @@ from typing import Any
 
 import modal
 import numpy as np
-import pyarrow.parquet as pq
 from alphauniverse.config import DATASET_REVISION
 from alphauniverse.dataset.dataset import encode
 from alphauniverse.text_search.text_search import (
@@ -19,7 +18,7 @@ from alphauniverse.text_search.text_search import (
 from benchmarks.common import git
 from benchmarks.text_search.build.pairs import photos
 from modal_app import CACHE_PATH, build_image, cache_volume
-from server.config import server_artifact
+from server.projection.store import MEAN_POINTS_STORE, PROPERTIES_STORE
 
 app = modal.App("alphauniverse-text-search-sheet")
 image = build_image.add_local_python_source("modal_app")
@@ -79,11 +78,9 @@ def described(galaxies: set[int]) -> dict[str, Any]:
         for batch in photos(chosen)
         for picture in batch
     ]
-    magnitude = pq.read_table(
-        server_artifact("properties"), columns=["r_magnitude_measured"]
-    )
+    magnitude = PROPERTIES_STORE.table(["r_magnitude_measured"])
     magnitude = magnitude.column(0).to_numpy(zero_copy_only=False)[chosen]
-    points = pq.read_table(server_artifact("mean_points"), columns=["x", "y"])
+    points = MEAN_POINTS_STORE.table(["x", "y"])
     coordinates = np.stack([points.column(name).to_numpy() for name in ("x", "y")], 1)
     low, high = np.percentile(coordinates, [0.5, 99.5], axis=0)
     coordinates = np.clip(coordinates, low, high)

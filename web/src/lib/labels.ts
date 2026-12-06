@@ -1,5 +1,4 @@
 import type { Galaxy, TableRow } from '$lib/api'
-import type { Projection } from '$lib/client'
 import type { ModeName } from '$lib/data/similarity'
 
 export type Survey = Exclude<keyof Galaxy, 'object_id' | 'ra' | 'dec'>
@@ -22,13 +21,6 @@ export const MODES: Record<ModeName, string> = {
 }
 
 export const SECTIONS: Record<TableRow['section'], string> = { ...SURVEYS, redshift: 'Redshift' }
-
-export const POINT_SETS = {
-  any_position: 'Any position',
-  same_place: 'Same place'
-} satisfies Partial<Record<Projection, string>>
-
-export type PointSet = keyof typeof POINT_SETS
 
 export const PROPERTIES = {
   redshift: 'Redshift',

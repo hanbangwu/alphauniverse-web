@@ -5,7 +5,6 @@ import numpy as np
 import pyarrow as pa
 from alphauniverse.config import (
     IMAGE_MODES,
-    MODES,
     OBSERVATIONS,
     REDSHIFT,
     SPECTRUM_MODES,
@@ -138,7 +137,9 @@ def get_saliency(query: Annotated[Selection, Query()]) -> Response:
         alphauniverse.saliency,
         query.galaxy,
         **masks(query),
-        anywhere=query.anywhere,
+        anywhere=[
+            mode for mode in (*IMAGE_MODES, *SPECTRUM_MODES) if getattr(query, mode)
+        ],
     )
     fields, columns = map_arrays(
         flat({name: value[None] for name, value in found.items()})
@@ -151,7 +152,6 @@ def patch_search(query: Search) -> alphauniverse.SearchByPatchResults:
         alphauniverse.search_by_patch,
         query.galaxy,
         **masks(query),
-        anywhere=query.anywhere,
         observed_only=query.observed_only,
         matches=query.matches,
     )
@@ -162,7 +162,6 @@ def mode_search(query: ModeSearch) -> alphauniverse.SearchByModeResults:
         alphauniverse.search_by_mode,
         query.galaxy,
         [LIBRARY_MODES.get(mode, mode) for mode in query.modes],
-        anywhere=query.anywhere,
         observed_only=query.observed_only,
         matches=query.matches,
     )
@@ -180,12 +179,10 @@ def get_search(query: Annotated[Search, Query()]) -> Response:
     fields = [
         pa.field("galaxy", pa.string(), nullable=False),
         pa.field("score", pa.float32(), nullable=False),
-        pa.field("similarity", pa.float32(), nullable=False),
     ]
     columns = [
         pa.array(results.galaxies, pa.string()),
         pa.array(results.scores, pa.float32()),
-        pa.array(results.similarity, pa.float32()),
     ]
     map_fields, map_columns = map_arrays(flat(results.maps))
     fields += map_fields
@@ -217,8 +214,6 @@ def get_search(query: Annotated[Search, Query()]) -> Response:
 )
 def get_mode_search(query: Annotated[ModeSearch, Query()]) -> Response:
     results = mode_search(query)
-    count = len(results.galaxies)
-    contributions = internal(results.modality_scores)
     fields = [
         pa.field("galaxy", pa.string(), nullable=False),
         pa.field("score", pa.float32(), nullable=False),
@@ -230,14 +225,6 @@ def get_mode_search(query: Annotated[ModeSearch, Query()]) -> Response:
     map_fields, map_columns = map_arrays(flat(results.maps))
     fields += map_fields
     columns += map_columns
-    for mode in MODES:
-        fields.append(pa.field(f"{mode}_contribution", pa.float32()))
-        values = contributions.get(mode)
-        columns.append(
-            pa.nulls(count, pa.float32())
-            if values is None
-            else pa.array(values, pa.float32())
-        )
     return search_response(fields, columns, results.galaxies, results.predicted)
 
 
@@ -249,7 +236,7 @@ def get_mode_search(query: Annotated[ModeSearch, Query()]) -> Response:
 def get_search_download(query: Annotated[Search, Query()]) -> Response:
     results = patch_search(query)
     return Response(
-        search_ecsv(results.galaxies, results.similarity, flat(results.maps), query),
+        search_ecsv(results.galaxies, results.scores, flat(results.maps), query),
         media_type="text/plain",
     )
 

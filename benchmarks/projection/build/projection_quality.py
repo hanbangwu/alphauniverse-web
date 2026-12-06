@@ -9,7 +9,6 @@ from alphauniverse.config import DATASET_REVISION, SEED
 
 from benchmarks.common import environment, git, memory
 from modal_app import CACHE_PATH, build_image, cache_volume
-from server.config import server_artifact
 
 app = modal.App("alphauniverse-projection")
 image = build_image.add_local_python_source("modal_app")
@@ -46,11 +45,11 @@ def preservation(embedded: np.ndarray, projected: np.ndarray, count: int) -> flo
     volumes={CACHE_PATH: cache_volume},
 )
 def benchmark_projection_quality() -> dict[str, Any]:
-    import torch
     from alphauniverse.config import device, galaxy_count
     from sklearn.manifold import trustworthiness
 
     from server.projection.build.parametric_umap import (
+        UMAP_WEIGHTS_STORE,
         ParametricUMAP,
         embedding_count,
         scan,
@@ -61,7 +60,7 @@ def benchmark_projection_quality() -> dict[str, Any]:
         np.random.default_rng(SEED).choice(embedding_count(), SIZE, replace=False),
     )
 
-    saved = torch.load(server_artifact("parametric_umap"), map_location=device())
+    saved = UMAP_WEIGHTS_STORE.weights()
     model = ParametricUMAP(saved["dim"]).to(device())
     model.load_state_dict(saved["state"])
     projected = model.eval().transform(embedded)

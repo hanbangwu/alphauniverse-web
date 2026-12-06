@@ -1,7 +1,7 @@
 import type { GalaxyId } from '$lib/client'
-import { IMAGE_MODES, SPECTRUM_MODES, PATCH_MODES, byMode } from '$lib/data/modes'
+import { PATCH_MODES, byMode } from '$lib/data/modes'
 import { type ModeName, type SearchQuery, isModeQuery } from '$lib/data/similarity'
-import { POINT_SETS, PROPERTIES, type PointSet, type Property, UNITS } from '$lib/labels'
+import { PROPERTIES, type Property, UNITS } from '$lib/labels'
 import { Field } from './field.svelte'
 import { EnumField, IndexListField, ListField } from './fields.svelte'
 import type { MosaicState } from './mosaic.svelte'
@@ -10,13 +10,10 @@ import { PersistedState } from 'runed'
 
 export class ViewState {
   readonly tab: Field<Values['tab']>
-  readonly pointSet: EnumField<PointSet>
   readonly property: EnumField<Property>
   readonly galaxy: Field<GalaxyId | null>
   readonly patches = byMode(() => new IndexListField())
   readonly tableValues = new IndexListField()
-  readonly imageAnywhere = new Field(false)
-  readonly spectrumAnywhere = new Field(false)
   readonly searchBy: Field<Values['search_by']>
   readonly modes = new ListField<ModeName>()
   readonly searched: Field<SearchQuery | null>
@@ -30,7 +27,6 @@ export class ViewState {
 
   constructor(private readonly mosaic: MosaicState) {
     this.tab = new Field(DEFAULTS.tab, stored('tab'))
-    this.pointSet = new EnumField(POINT_SETS, stored('projection'))
     this.property = new EnumField(
       Object.fromEntries(
         Object.entries(PROPERTIES).map(([key, label]) => [
@@ -56,9 +52,6 @@ export class ViewState {
   }
 
   edit(searched: SearchQuery): void {
-    const anywhere = searched.anywhere ?? []
-    this.imageAnywhere.value = IMAGE_MODES.some((mode) => anywhere.includes(mode))
-    this.spectrumAnywhere.value = SPECTRUM_MODES.some((mode) => anywhere.includes(mode))
     if (isModeQuery(searched)) {
       this.modes.value = searched.modes
       return

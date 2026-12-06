@@ -14,7 +14,7 @@ import {
   getTable,
   getTextSearch
 } from '$lib/api'
-import type { GalaxyId, ImageSurvey, Projection, SpectrumSurvey } from '$lib/client'
+import type { GalaxyId, ImageSurvey, SpectrumSurvey } from '$lib/client'
 import type { Property } from '$lib/labels'
 import type { MosaicState } from '$lib/state/mosaic.svelte'
 import { byMode } from './modes'
@@ -180,10 +180,10 @@ export function spectrumFalseColorQuery(
   })
 }
 
-export function pointsQuery(mosaic: MosaicState, projection: Projection) {
+export function pointsQuery(mosaic: MosaicState) {
   return queryOptions({
-    queryKey: ['points', projection] as const,
-    queryFn: () => mosaic.load(projection),
+    queryKey: ['points'] as const,
+    queryFn: () => mosaic.load('any_position'),
     ...FOREVER
   })
 }
@@ -273,15 +273,7 @@ export function similarityQuery(request: SearchQuery | null) {
             return {
               request,
               galaxies: Array.from(table.getChild('galaxy')!) as GalaxyId[],
-              scores: table.getChild(whole ? 'score' : 'similarity')!.toArray(),
-              contributions: whole
-                ? Object.fromEntries(
-                    request.modes.map((mode) => [
-                      mode,
-                      table.getChild(`${mode}_contribution`)!.toArray()
-                    ])
-                  )
-                : {},
+              scores: table.getChild('score')!.toArray(),
               maps: byMode((mode) => maps(table, mode)),
               positions: whole ? {} : byMode((mode) => positions(table, mode)),
               tableValues,

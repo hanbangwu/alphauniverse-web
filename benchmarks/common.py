@@ -9,9 +9,6 @@ from typing import Any
 import numpy as np
 import pyarrow as pa
 import torch
-from alphauniverse.config import (
-    TOKEN_GRAMS,
-)
 from threadpoolctl import threadpool_info
 
 from modal_app import (
@@ -23,10 +20,6 @@ from modal_app import (
 )
 
 IMAGE_TOKENS = 4
-COMBINED = {
-    "same_place": tuple(TOKEN_GRAMS),
-    "any_position": tuple(names[-1] for names in TOKEN_GRAMS.values()),
-}
 
 
 def elapsed(call: Callable[[], Any]) -> float:

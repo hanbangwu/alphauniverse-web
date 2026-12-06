@@ -8,7 +8,6 @@ from typing import Any, NamedTuple
 
 import modal
 import numpy as np
-import pyarrow.parquet as pq
 import torch
 from alphauniverse.config import (
     DATASET_REVISION,
@@ -29,12 +28,11 @@ from alphauniverse.text_search.text_search import (
 from sklearn.metrics import average_precision_score
 from sklearn.preprocessing import normalize
 
-from benchmarks.artifacts import benchmark_artifact
 from benchmarks.common import environment, git, memory
 from benchmarks.text_search.build import pairs as pairs_builder
-from benchmarks.text_search.build.pairs import TEXT_SURVEYS, TextModality
+from benchmarks.text_search.build.pairs import PAIRS_STORE, TEXT_SURVEYS, TextModality
 from modal_app import CACHE_PATH, build_image, cache_volume
-from server.config import server_artifact
+from server.projection.store import PROPERTIES_STORE
 
 app = modal.App("alphauniverse-text-search").include(pairs_builder.app)
 image = build_image.add_local_python_source("modal_app")
@@ -455,9 +453,7 @@ def pair_rows(
 
 
 def pairs(modality: TextModality) -> tuple[np.ndarray, torch.Tensor, torch.Tensor]:
-    table = pq.read_table(
-        benchmark_artifact(f"pairs_{modality}"), columns=["object_id", "aion", "wemm"]
-    )
+    table = PAIRS_STORE.pairs(modality, ["object_id", "aion", "wemm"])
     galaxy = rows(table.column("object_id"))
     aion, wemm = (
         torch.as_tensor(
@@ -518,7 +514,7 @@ def benchmark_text_search_quality(half: str) -> dict[str, Any]:
         for text, row in zip(texts, reference["images"])
     }
 
-    properties = pq.read_table(server_artifact("properties"))
+    properties = PROPERTIES_STORE.table()
     measured = {
         name: properties.column(pair.label).to_numpy(zero_copy_only=False)
         for name, pair in PAIRS.items()

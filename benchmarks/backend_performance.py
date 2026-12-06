@@ -12,7 +12,7 @@ import numpy as np
 import pyarrow.compute as pc
 from aion.modalities import LegacySurveyImage
 from alphauniverse.config import DATASET_REVISION, MODES, galaxy_count
-from alphauniverse.encoding.store import source
+from alphauniverse.encoding.store import TOKENS_STORE
 
 from benchmarks.common import (
     IMAGE_TOKENS,
@@ -64,8 +64,7 @@ def benchmark_backend_performance(url: str, runs: int) -> dict[str, Any]:
 
         cold = {"login": round(elapsed(lambda: get("/login")), 3)}
         galaxies = galaxy_count()
-        cells = source("tokens").to_table(columns=[SPECTRUM_SURVEY])
-        holders = np.flatnonzero(pc.is_valid(cells.column(SPECTRUM_SURVEY)))
+        holders = np.flatnonzero(pc.is_valid(TOKENS_STORE.cells(SPECTRUM_SURVEY)))
 
         def galaxy() -> int:
             return int(rng.integers(galaxies))

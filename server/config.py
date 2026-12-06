@@ -1,6 +1,6 @@
 import os
 from pathlib import Path
-from typing import Literal, get_args
+from typing import Literal
 
 import numpy as np
 import pyarrow as pa
@@ -13,7 +13,7 @@ from alphauniverse.config import (
     DATASET_LS_SUFFIX,
     DATASET_SDSS_SUFFIX,
     REDSHIFT,
-    TokenMode,
+    TOKEN_GRAMS,
 )
 
 SERVER_DIR = Path(os.environ.get("ALPHAUNIVERSE_SERVER_DIR", BUILD_DIR))
@@ -36,11 +36,8 @@ CATALOGS: dict[str, Catalog] = {
     DATASET_SDSS_SUFFIX: "sdss",
 }
 
-MAPS: dict[str, frozenset[str]] = {
-    "same_place": frozenset(),
-    "any_position": frozenset(get_args(TokenMode)),
-}
-Projection = Literal[*MAPS, "mean", "full"]
+Projection = Literal["any_position", "mean", "full"]
+ANYWHERE_GRAMS = tuple(names[-1] for names in TOKEN_GRAMS.values())
 
 LS_PROPERTIES = ("radius", "r_magnitude", "axis_ratio")
 SPECTRAL_PROPERTIES = ("halpha_ew", "dn4000")
@@ -69,8 +66,9 @@ SERVER_ARTIFACTS: dict[str, str] = {
     "mean_points": "parquet",
     "full_points": "parquet",
     "parametric_umap": "pt",
+    "any_position_points": "parquet",
     "properties": "parquet",
-    **{f"{name}_points": "parquet" for name in MAPS},
+    **{f"token_search_{name}": "arrow" for name in ANYWHERE_GRAMS},
 }
 
 

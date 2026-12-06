@@ -1,7 +1,6 @@
-import type { TokenMode } from '$lib/client'
 import { PATCH_MODES, byMode } from '$lib/data/modes'
 import type { SearchQuery } from '$lib/data/similarity'
-import { MODES, POINT_SETS, PROPERTIES } from '$lib/labels'
+import { MODES, PROPERTIES } from '$lib/labels'
 import type { Source } from './field.svelte'
 import { rangeOf } from './schema'
 import { Context } from 'runed'
@@ -19,7 +18,6 @@ const threshold = z.coerce.number().nullable().catch(null)
 const matches = rangeOf('matches')
 
 export const schema = z.object({
-  projection: choice(POINT_SETS),
   property: choice(PROPERTIES),
   range: z
     .tuple([z.number(), z.number()])
@@ -50,7 +48,6 @@ export const schema = z.object({
   text: z.string().nullable().catch(null),
   ...byMode(() => indices),
   table_values: indices,
-  anywhere: z.array(z.enum(PATCH_MODES as [TokenMode, ...TokenMode[]])).catch([]),
   modes: z.array(z.enum(Object.keys(MODES) as [keyof typeof MODES])).catch([]),
   matches: z.int().min(matches.minimum).max(matches.maximum).catch(matches.default)
 })
@@ -81,7 +78,7 @@ export function searched(): Source<SearchQuery | null> {
   const query = $derived.by((): SearchQuery | null => {
     const galaxy = params.galaxy
     if (galaxy === null) return null
-    const common = { galaxy, anywhere: params.anywhere, matches: params.matches }
+    const common = { galaxy, matches: params.matches }
     if (params.modes.length) return { ...common, modes: params.modes }
     const lists = byMode((mode) => params[mode])
     if (!params.table_values.length && PATCH_MODES.every((mode) => !lists[mode].length)) return null
@@ -93,7 +90,6 @@ export function searched(): Source<SearchQuery | null> {
       params.update({
         ...byMode(() => []),
         table_values: [],
-        anywhere: [],
         modes: [],
         matches: DEFAULTS.matches,
         ...next

@@ -1,49 +1,66 @@
 import json
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 import modal
 import numpy as np
-import pyarrow.parquet as pq
 import torch
+from alphauniverse import config
 from alphauniverse.config import (
     DATASET_REVISION,
-    GRAM_NAMES,
-    REDSHIFT,
     SEARCH_RANK,
     SEED,
     galaxy_count,
 )
-from alphauniverse.predictions import whole_mode
 from alphauniverse.predictions.build import embeddings
 from sklearn.decomposition import PCA
 from sklearn.neighbors import NearestNeighbors
 from tqdm import tqdm
 from umap import UMAP
 
-from benchmarks.artifacts import arrays
-from benchmarks.common import COMBINED, environment, git, memory, standardized
+from benchmarks.common import environment, git, memory, standardized
 from benchmarks.projection.build import projection_quality
 from modal_app import CACHE_PATH, build_image, cache_volume
-from server.config import server_artifact
+from server.config import ANYWHERE_GRAMS
+from server.projection.build import whole_mode
 from server.projection.build.maps import placed
 from server.projection.build.parametric_umap import scan
+from server.projection.store import MEAN_POINTS_STORE
 
 app = modal.App("alphauniverse-neighbor-quality")
 image = build_image.add_local_python_source("modal_app")
 
 REPORT = Path("docs/benchmarks/neighbor_quality.json")
-ROLES = ("token", "aion_prediction")
 NEIGHBORS = 10
 QUERIES = 2000
 BATCH = 1024
-SAME_PLACE = COMBINED["same_place"]
 WIDTHS = (1408, 704, 352)
-COMBINATIONS = COMBINED | {
-    "same_place_without_redshift": tuple(
-        name for name in SAME_PLACE if name != REDSHIFT
-    )
+COMBINED = {"any_position": ANYWHERE_GRAMS}
+
+
+class AionPredictionEmbeddings(Protocol):
+    """Each gram's factorization of AION's predictions, in ``tokens`` order."""
+
+    def parts(self, name: str) -> dict[str, np.ndarray]:
+        """A gram's ``queries`` and ``galleries`` (galaxies × rank) and ``offsets``."""
+        ...
+
+
+class AionPredictionEmbeddingFiles:
+    def parts(self, name: str) -> dict[str, np.ndarray]:
+        with np.load(
+            config.BUILD_DIR / f"aion_prediction_embedding_{name}.npz"
+        ) as stored:
+            return dict(stored)
+
+
+AION_PREDICTION_EMBEDDINGS_STORE: AionPredictionEmbeddings = (
+    AionPredictionEmbeddingFiles()
+)
+STORES = {
+    "token": embeddings.TOKEN_EMBEDDINGS_STORE,
+    "aion_prediction": AION_PREDICTION_EMBEDDINGS_STORE,
 }
 
 
@@ -53,8 +70,8 @@ def principal(matrix: np.ndarray) -> np.ndarray:
 
 def vectors(role: str) -> dict[str, dict[str, torch.Tensor]]:
     found = {}
-    for name in GRAM_NAMES:
-        stored = arrays(f"{role}_embedding_{name}")
+    for name in ANYWHERE_GRAMS:
+        stored = STORES[role].parts(name)
         found[name] = {
             part: torch.from_numpy(np.ascontiguousarray(stored[part][:, :SEARCH_RANK]))
             for part in ("queries", "galleries")
@@ -105,7 +122,7 @@ def geometry(
     found = {}
     for role, blocks in families.items():
         searches, overlaps = {}, {}
-        for name in GRAM_NAMES:
+        for name in ANYWHERE_GRAMS:
             galleries = blocks[name]["galleries"]
             searches[name] = searched(blocks, (name,), chosen)
             overlaps[name] = overlap(
@@ -147,7 +164,7 @@ def nearest_by_search(
 ) -> tuple[torch.Tensor, torch.Tensor]:
     everyone = np.arange(galaxy_count())
     parts = [
-        top(searched(blocks, SAME_PLACE, rows), rows, count)
+        top(searched(blocks, ANYWHERE_GRAMS, rows), rows, count)
         for rows in tqdm(
             np.array_split(everyone, -(-len(everyone) // BATCH)), desc="search"
         )
@@ -167,13 +184,13 @@ def maps(
     searches = {
         role: nearest_by_search(blocks, largest) for role, blocks in families.items()
     }
-    nearest = {f"{role}_same_place": found[1] for role, found in searches.items()}
+    nearest = {f"{role}_any_position": found[1] for role, found in searches.items()}
     nearest["aion"] = torch.from_numpy(
         NearestNeighbors(n_neighbors=largest, metric="cosine")
         .fit(aion)
         .kneighbors(return_distance=False)
     )
-    stored = pq.read_table(server_artifact("mean_points"), columns=["x", "y"])
+    stored = MEAN_POINTS_STORE.table(["x", "y"])
     projected = {
         "token_search": placed(searches["token"], joints["token"]["joint"].numpy()),
         **{
@@ -205,7 +222,7 @@ def maps(
     volumes={CACHE_PATH: cache_volume},
 )
 def measure() -> dict[str, Any]:
-    families = {role: vectors(role) for role in ROLES}
+    families = {role: vectors(role) for role in STORES}
     token = embeddings.joint_embedding()
     reduced = principal(token)
     joints = {

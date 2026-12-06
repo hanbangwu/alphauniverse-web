@@ -1,4 +1,4 @@
-import type { GetImageData, GetProjectionsData, GetSaliencyData, GetSpectrumData } from './api'
+import type { GetImageData, GetProjectionsData, GetSearchData, GetSpectrumData } from './api'
 import type { HttpValidationError } from './api'
 import { login } from './api'
 import { client } from './api/client.gen'
@@ -15,7 +15,10 @@ client.interceptors.error.use((error, response) => {
 
 export type Projection = GetProjectionsData['path']['projection']
 
-export type TokenMode = NonNullable<GetSaliencyData['query']['anywhere']>[number]
+export type TokenMode = Extract<
+  keyof GetSearchData['query'],
+  `${string}_image` | `${string}_spectrum`
+>
 
 export type GalaxyId = string
 

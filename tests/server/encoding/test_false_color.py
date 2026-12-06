@@ -1,5 +1,4 @@
 from collections.abc import Callable
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -17,12 +16,12 @@ from server.encoding.false_color import image_lattice, spectrum_lattice
     ],
 )
 def test_lattice_is_the_codec_s_codebook(
-    tree: Path,
     random_weights: None,
     lattice: Callable[[], np.ndarray],
     mode: str,
     modality: str,
 ) -> None:
+    """False colors are drawn from the codec's own codes, in code order."""
     codebook = aion_predictions.codebook(
         aion_predictions.decoder(mode), MODALITY_INFO[modality]["vocab_size"]
     )

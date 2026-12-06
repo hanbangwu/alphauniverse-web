@@ -1,7 +1,7 @@
 <script lang="ts" module>
   import GalaxyTooltip from './galaxy-tooltip.svelte'
   import type { DataPoint, Point, Rectangle } from 'embedding-atlas'
-  import { mount, unmount, untrack } from 'svelte'
+  import { mount, unmount } from 'svelte'
 
   interface TooltipProps {
     tooltip: DataPoint
@@ -54,7 +54,7 @@
   let width = $state(0)
   let height = $state(0)
 
-  const shown = createQuery(() => pointsQuery(mosaic, view.pointSet.value))
+  const shown = createQuery(() => pointsQuery(mosaic))
   const shades = $derived(mode.current ? propertyColors(mode.current) : null)
   const search = createQuery(() => similarityQuery(view.searched.value))
 
@@ -65,12 +65,6 @@
   const colored = $derived(coloring.data ?? null)
 
   const region = new Field(DEFAULTS.region, stored('region'))
-  let drawnOn = view.pointSet.value
-  $effect(() => {
-    if (view.pointSet.value === drawnOn) return
-    drawnOn = view.pointSet.value
-    untrack(() => region.reset())
-  })
   const selected = createQuery(() =>
     regionQuery(mosaic, colored?.table ?? null, region.value, filters.range.value)
   )

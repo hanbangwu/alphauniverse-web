@@ -19,7 +19,6 @@ export interface SimilarityResult {
   request: SearchQuery
   galaxies: GalaxyId[]
   scores: Float32Array
-  contributions: Partial<Record<ModeName, Float32Array>>
   maps: Record<TokenMode, Float32Array>
   tableValues: Float32Array
   positions: Partial<Record<TokenMode, (number[] | null)[]>>

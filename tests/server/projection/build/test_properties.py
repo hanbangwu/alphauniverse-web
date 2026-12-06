@@ -1,8 +1,4 @@
-from pathlib import Path
-
 import numpy as np
-import pyarrow as pa
-import pyarrow.parquet as pq
 import pytest
 from aion.fourm.modality_info import MODALITY_INFO
 from alphauniverse.config import (
@@ -11,17 +7,13 @@ from alphauniverse.config import (
     REDSHIFT,
     REDSHIFT_COLUMNS,
     TOKEN_SURVEYS,
-    artifact,
-    save_table,
-    tensor_array,
 )
-from alphauniverse.encoding.store import object_ids
 from alphauniverse.predictions.build import aion_predictions, observations
 from datasets import Dataset
 
-from scripts.fixture import forget
-from server.config import CENTRAL, PROBED, PROPERTIES, server_artifact
+from server.config import CENTRAL, PROBED, PROPERTIES
 from server.projection.build import properties
+from tests.products import FakeParquet, Fakes, forget
 
 LABELED = 30
 CONTINUUM = 2.0
@@ -30,6 +22,7 @@ LINE_REDSHIFT = 0.5
 
 
 def test_a_labeled_galaxy_s_prediction_does_not_depend_on_its_own_label() -> None:
+    """A galaxy's probed prediction is cross-validated, so its own label cannot leak in."""
     rng = np.random.default_rng(0)
     features = rng.normal(size=(40, 6))
     values = features @ rng.normal(size=6) + rng.normal(scale=0.1, size=40)
@@ -46,6 +39,7 @@ def test_a_labeled_galaxy_s_prediction_does_not_depend_on_its_own_label() -> Non
 
 
 def test_a_redshift_bin_s_probability_spreads_from_the_bin_below_to_its_value() -> None:
+    """Quantiles interpolate within a redshift bin and ignore bins without a value."""
     values = np.array([0.0, 0.1, 0.2, 0.3, np.nan], np.float32)
     probabilities = np.array(
         [[0, 0, 1, 0, 0], [0, 0, 0.5, 0.5, 0], [0, 0, 1, 0, 5]], np.float32
@@ -65,8 +59,12 @@ def test_a_redshift_bin_s_probability_spreads_from_the_bin_below_to_its_value() 
 
 
 def test_properties_hold_each_measured_value_and_a_prediction_for_every_galaxy(
-    tree: Path, galaxies: int, monkeypatch: pytest.MonkeyPatch
+    products: Fakes, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """Measured values are derived from the catalog and spectra; every galaxy gets a prediction."""
+    galaxies = products.tokens.count()
+    saved = FakeParquet(PROPERTIES)
+    monkeypatch.setattr(properties, "PROPERTIES_STORE", saved)
     rng = np.random.default_rng(1)
     redshift = np.where(np.arange(galaxies) % 2 == 0, LINE_REDSHIFT, np.nan)
     green, red = rng.lognormal(size=galaxies), rng.lognormal(size=galaxies)
@@ -109,20 +107,14 @@ def test_properties_hold_each_measured_value_and_a_prediction_for_every_galaxy(
         )[None]
     }
     monkeypatch.setattr(aion_predictions, "bin_values", bins.get)
-    save_table(
-        artifact("joint_embedding"),
-        pa.table(
-            {
-                "object_id": object_ids(),
-                "embedding": tensor_array(rng.normal(size=(galaxies, 4))),
-            }
-        ),
+    monkeypatch.setattr(
+        products.joint_embedding, "saved", rng.normal(size=(galaxies, 4))
     )
     forget()
 
     properties.generate_properties()
 
-    table = pq.read_table(server_artifact("properties"))
+    table = saved.table()
     found = {name: table.column(name).to_numpy() for name in PROPERTIES.names}
     np.testing.assert_array_equal(
         found[f"{REDSHIFT}_measured"], redshift.astype(np.float32)

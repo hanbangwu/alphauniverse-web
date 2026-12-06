@@ -3,10 +3,15 @@ from __future__ import annotations
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING
 
-from alphauniverse.config import GRAM_NAMES, MODES, OBSERVATIONS, galaxy_count
+from alphauniverse.config import MODES, OBSERVATIONS, galaxy_count
 from alphauniverse.encoding.store import object_ids, observed
-from alphauniverse.predictions.store import aion_predictions, basis, predictions
-from alphauniverse.predictions.whole_mode import stored
+from alphauniverse.predictions.store import (
+    AION_PREDICTIONS_STORE,
+    PREDICTIONS_STORE,
+    basis,
+)
+from alphauniverse.search.slot_search import master_menu
+from alphauniverse.search.store import SLOT_INDEX_STORE, WHOLE_MODE_INDEX_STORE
 from fastapi import Depends, FastAPI
 
 from server.dataset import routes as dataset_routes
@@ -26,7 +31,7 @@ if TYPE_CHECKING:
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     galaxy_count()
-    predictions()
+    PREDICTIONS_STORE.count()
     basis()
     image_lattice()
     spectrum_lattice()
@@ -34,9 +39,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     for column in OBSERVATIONS:
         observed(column)
     for mode in MODES:
-        aion_predictions(mode)
-    for name in GRAM_NAMES:
-        stored(name)
+        AION_PREDICTIONS_STORE.prediction(mode, [0])
+    master_menu(SLOT_INDEX_STORE)
+    master_menu(WHOLE_MODE_INDEX_STORE)
     yield
 
 

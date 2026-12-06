@@ -4,15 +4,14 @@ Reference
 How it fits together
 --------------------
 
-The website is built on the ``alphauniverse`` library, installed from its repository, which builds the library's artifacts (its documentation describes them). The server reads them from ``alphauniverse.config.BUILD_DIR``, from ``ALPHAUNIVERSE_DATA_DIR``, and writes and reads its own in ``server.config.SERVER_DIR``, from ``ALPHAUNIVERSE_SERVER_DIR`` and ``BUILD_DIR`` by default: ``/cache`` on Modal and ``artifacts`` elsewhere, a copy of all or part of the volume. Changing ``DATASET_REVISION`` overwrites them. The FastAPI app in ``server/main.py`` reads them in one Modal container; the SvelteKit web app, deployed on Vercel, calls it through a rewrite of ``/api``. ``main`` deploys to Modal through ``.github/workflows/ci-cd.yml``; the server's jobs run on Modal, started by hand.
+The website is built on the ``alphauniverse`` library, installed from its repository, which builds the library's artifacts (its documentation describes them). The server reads them from ``alphauniverse.config.BUILD_DIR``, from ``ALPHAUNIVERSE_DATA_DIR``, and writes and reads its own in ``server.config.SERVER_DIR``, from ``ALPHAUNIVERSE_SERVER_DIR`` and ``BUILD_DIR`` by default: ``/cache`` on Modal and ``artifacts`` elsewhere, each holding the products of every galaxy. Changing ``DATASET_REVISION`` overwrites them. As in the library, code reads and writes each artifact only through its store, a ``Protocol`` beside the module that reads it with a file implementation: ``server.projection.store`` for the points and ``properties``, and ``UMAP_WEIGHTS_STORE``, ``TOKEN_SEARCH_STORE``, ``PAIRS_STORE`` and ``AION_PREDICTION_EMBEDDINGS_STORE`` beside their readers. The FastAPI app in ``server/main.py`` reads them in one Modal container; the SvelteKit web app, deployed on Vercel, calls it through a rewrite of ``/api``. ``main`` deploys to Modal through ``.github/workflows/ci-cd.yml``; the server's jobs run on Modal, started by hand.
 
 =================================== =========================================== =========================================
 Job                                 Reads                                       Writes
 =================================== =========================================== =========================================
 generate_properties                 the dataset, probabilities,                 properties
                                     joint_embedding
-generate_maps                       the dataset, joint_embedding,               same_place_points,
-                                    token_search_<mode>,                        any_position_points
+generate_maps                       the dataset, joint_embedding,               any_position_points
                                     token_search_<mode>_anywhere
 generate_projections                the dataset, encoded                        mean_points, full_points,
                                                                                 parametric_umap
@@ -26,7 +25,7 @@ Job                                 Reads                                       
 generate_pairs                      the dataset, encoded                        pairs_<modality>
 =================================== =========================================== =========================================
 
-Every artifact with one row per galaxy holds them in dataset row order, and the app relies on it without checking, so a build directory must come from one complete run. Each job commits the volume before it returns. The serving app reads images, spectra and the catalog from the dataset cached on the volume, with ``HF_HUB_OFFLINE=1``, which loads the most recently cached revision whatever ``DATASET_REVISION`` says, so the volume must hold only the revision the artifacts were built from.
+Every artifact with one row per galaxy holds them in dataset row order, and the app relies on it without checking, so a build directory must come from one complete run. Each job commits the volume before it returns. The serving app reads images, spectra and the catalog from the dataset cached on the volume at ``DATASET_REVISION``. Similarity and whole-mode search read the library's inverted file indexes from the ``hanbangwu/alphauniverse`` dataset at ``INDEX_REVISION`` over the network: the master menus once, at start, and the probed clusters of each search on every request.
 
 Features in code
 ----------------
@@ -45,7 +44,7 @@ The map                     ``server.projection.build.maps``, run by ``generate_
 
 ``/galaxy/{galaxy}/image/{survey}/false_color`` maps each observed image code to its point on the image codec's lattice, the :math:`7 \times 5^4` points of ``server.encoding.false_color.IMAGE_CODE_LEVELS`` in :math:`[-1, 1]^5`; ``/galaxy/{galaxy}/image/{survey}/aion_prediction/false_color`` averages the lattice under each cell's stored distribution, read as search reads the query galaxy, which is the latent the image :term:`AION prediction` decodes. ``/galaxy/{galaxy}/spectrum/{survey}/false_color`` and ``/galaxy/{galaxy}/spectrum/{survey}/aion_prediction/false_color`` do the same with the spectrum codec's lookup-free quantizer, whose 1,024 codes are the corners of :math:`\{-1, 1\}^{10}` (``SPECTRUM_CODE_DIM``), over the 272 windows after the normalization token; the prediction's distribution is ``mean + coefficients @ directions`` on ``probability_basis``. Each projects its slots onto their first three principal components and scales each from its minimum to its maximum to a byte.
 
-``generate_maps`` scores every galaxy against every other with ``alphauniverse.predictions.whole_mode.whole_mode_totals``, the scoring ``/search/modes`` uses, and writes ``same_place_points`` and ``any_position_points``. The joint embeddings only give UMAP one row per galaxy; the layout comes from the neighbor graph (:doc:`/methods/map`).
+``generate_maps`` scores every galaxy against every other with ``server.projection.build.whole_mode.whole_mode_totals``, a copy of the library's former whole-mode scoring at any position that reads ``token_search_<mode>_anywhere`` (``token_search_<mode>`` for catalog values and the redshift) from the volume, which the library no longer builds, and writes ``any_position_points``. The joint embeddings only give UMAP one row per galaxy; the layout comes from the neighbor graph (:doc:`/methods/map`).
 
 Artifacts
 ---------
@@ -64,7 +63,7 @@ The redshift's prediction is the median of AION's predicted distribution, and it
    :no-index:
    :no-value:
 
-``mean_points`` (one row per galaxy) and ``full_points`` (one row per embedding, written survey by survey) are Parquet, and so are ``same_place_points`` and ``any_position_points``, one row per galaxy placed by :term:`whole-mode search` over every mode (:doc:`/methods/map`):
+``mean_points`` (one row per galaxy) and ``full_points`` (one row per embedding, written survey by survey) are Parquet, and so is ``any_position_points``, one row per galaxy placed by :term:`whole-mode search` over every mode (:doc:`/methods/map`):
 
 .. autodata:: server.config.POINTS
    :no-index:
@@ -77,11 +76,11 @@ The redshift's prediction is the median of AION's predicted distribution, and it
 Benchmark files
 ~~~~~~~~~~~~~~~
 
-``neighbor_quality`` reads the library's ``aion_prediction_embedding_<mode>`` and ``aion_prediction_embedding_<mode>_anywhere``, which the library's ``aion_prediction_embedding_quality`` writes beside its artifacts.
+``neighbor_quality`` reads the library's ``aion_prediction_embedding_<mode>_anywhere`` (``aion_prediction_embedding_<mode>`` for catalog values and the redshift), which the library's ``aion_prediction_embedding_quality`` writes beside its artifacts.
 
 ``pairs_image`` and ``pairs_spectrum`` are Parquet, in galaxy order. ``pairs_image`` holds, for every galaxy, the mean of AION's Legacy Survey image embeddings and WeMM-Embedding's embedding of the color image; ``pairs_spectrum`` holds, for every galaxy with a DESI spectrum, the mean of AION's DESI spectrum embeddings and WeMM-Embedding's embedding of the spectrum plot:
 
-.. autodata:: benchmarks.artifacts.PAIRS
+.. autodata:: benchmarks.text_search.build.pairs.PAIRS
    :no-index:
    :no-value:
 
@@ -92,13 +91,13 @@ Every endpoint needs the password in the ``access-password`` Modal secret's ``AC
 
 Every other endpoint is ``GET``; ``/projections/{projection}`` and ``/galaxies/property`` also answer ``HEAD``. A request whose ``If-None-Match`` matches the response's ETag gets ``304 Not Modified``. Artifact files carry Starlette's ETag, from size and modification time; every other response's ETag is an MD5 of its body. Every response carries ``Cache-Control: no-cache``.
 
-The first Same place All query map (``/saliency``) on a galaxy builds its agreement matrix, the log overlap of every galaxy at every slot, and the server keeps the 8 most recently used. An Any position map builds no matrix: it computes the rows of its sample of galaxies (:doc:`/methods/query-maps`), and the server keeps them for the 8 most recently used pairs of galaxy and Any position modes. These computations, the matrix builds and the sums of a new Any position search run one at a time.
+``/saliency`` compares the selected images and spectra at any position, as search does: it computes the rows of its sample of galaxies (:doc:`/methods/query-maps`), and the server keeps them for the 8 most recently used pairs of galaxy and selected modes. A selection of catalog values alone builds the galaxy's agreement matrix, the log overlap of every galaxy at every slot, and the server keeps the 8 most recently used. These computations run one at a time.
 
 .. openapi:: ../../web/openapi.json
 
 Tests and CI
 ------------
 
-``tests/`` repeats the folders of the code each file tests, so ``tests/server/search/test_export.py`` tests ``server/search/export.py``. Tests run on a synthetic artifact tree and dataset that ``scripts/fixture.py`` builds into ``.fixtures`` in the production schemas, with AION and its codecs at random weights; no test downloads weights. ``/galaxy/{galaxy}/image/{survey}`` and ``/galaxy/{galaxy}/spectrum/{survey}`` are untested, ``generate_maps`` is tested for its neighbors but not its UMAP layout, which needs more galaxies than UMAP's 15 neighbors, and the web app has no tests.
+``tests/`` repeats the folders of the code each file tests, so ``tests/server/search/test_export.py`` tests ``server/search/export.py``. Tests swap the library's and the server's stores and the dataset for in-memory fakes, as the library's tests do, and ``tests/products.py`` writes random galaxies into them through the stores' own writers. A fake points or properties store writes its table to a temporary file only when a route serves it. Search's inverted file indexes are written as one cluster per AION modality. The codecs run at random weights; no test downloads weights. ``/galaxy/{galaxy}/image/{survey}`` and ``/galaxy/{galaxy}/spectrum/{survey}`` are untested, ``generate_maps`` is tested for its neighbors but not its UMAP layout, which needs more galaxies than UMAP's 15 neighbors, and the web app has no tests.
 
 Continuous integration lints and tests every pull request, checks that ``web/openapi.json`` is current and builds these docs with warnings as errors. On ``main``, once lint, tests and the ``openapi.json`` check pass, it deploys to Modal's ``main`` environment. Running the workflow by hand on any branch deploys that branch to the ``dev`` environment, which has its own app, volume and secrets. Vercel builds every branch: production builds from ``main`` and calls the ``main`` app, and preview builds from every other branch call the ``dev`` app, whose URL ``PUBLIC_API_URL`` holds in each Vercel environment. ``web/vercel.ts`` reads it at build time to rewrite ``/api`` to that app, so the browser keeps one origin and sends the cookie with every request, including DuckDB's. Each Modal environment needs its own ``access-password`` secret. The ``dev`` app runs whichever branch last ran the workflow, so previews share it.

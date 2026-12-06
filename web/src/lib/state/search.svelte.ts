@@ -1,5 +1,5 @@
 import type { GalaxyId, TokenMode } from '$lib/client'
-import { PATCH_MODES, anywhereModes } from '$lib/data/modes'
+import { PATCH_MODES } from '$lib/data/modes'
 import type { ModeName, ModeQuery, SaliencyQuery } from '$lib/data/similarity'
 import { Field } from './field.svelte'
 import { rangeOf } from './schema'
@@ -17,32 +17,16 @@ export class SearchState {
   selection(
     galaxy: GalaxyId | null,
     patches: Record<TokenMode, number[]>,
-    tableValues: number[],
-    imageAnywhere: boolean,
-    spectrumAnywhere: boolean
+    tableValues: number[]
   ): SaliencyQuery | null {
     if (galaxy === null) return null
     if (PATCH_MODES.every((mode) => !patches[mode].length) && !tableValues.length) return null
-    return {
-      galaxy,
-      ...patches,
-      table_values: tableValues,
-      anywhere: anywhereModes(
-        PATCH_MODES.filter((mode) => patches[mode].length),
-        imageAnywhere,
-        spectrumAnywhere
-      )
-    }
+    return { galaxy, ...patches, table_values: tableValues }
   }
 
-  modeSelection(
-    galaxy: GalaxyId | null,
-    modes: ModeName[],
-    imageAnywhere: boolean,
-    spectrumAnywhere: boolean
-  ): Omit<ModeQuery, 'matches'> | null {
+  modeSelection(galaxy: GalaxyId | null, modes: ModeName[]): Omit<ModeQuery, 'matches'> | null {
     if (galaxy === null || !modes.length) return null
-    return { galaxy, modes, anywhere: anywhereModes(modes, imageAnywhere, spectrumAnywhere) }
+    return { galaxy, modes }
   }
 
   request<T extends object>(selection: T | null): (T & { matches: number }) | null {

@@ -1,5 +1,4 @@
 <script lang="ts">
-  import type { TokenMode } from '$lib/client'
   import CollapsibleGroup from '$lib/components/common/collapsible-group.svelte'
   import Observed from '$lib/components/common/observed.svelte'
   import { Button } from '$lib/components/ui/button'
@@ -62,17 +61,6 @@
   </label>
 {/snippet}
 
-{#snippet anyPosition(noun: string, modes: readonly TokenMode[], anywhere: Field<boolean>)}
-  <label class="flex items-center gap-2 text-sm font-medium">
-    <Switch
-      aria-label="Any position for {noun} patches"
-      bind:checked={anywhere.value}
-      disabled={!modes.some((mode) => similarity.shown(mode))}
-    />
-    Any position
-  </label>
-{/snippet}
-
 <div class={['flex flex-col gap-6 transition-opacity', similarity.layerStale && 'opacity-50']}>
   <CollapsibleGroup title="Images" bind:open={view.open.current.images}>
     {#snippet actions()}
@@ -83,7 +71,6 @@
       )}
     {/snippet}
     <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
-      {@render anyPosition('image', IMAGE_MODES, view.imageAnywhere)}
       {@render falseColor(similarity.imageFalseColor)}
     </div>
     <div class="grid max-w-2xl gap-5 md:grid-cols-2">
@@ -118,7 +105,6 @@
       )}
     {/snippet}
     <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
-      {@render anyPosition('spectrum', SPECTRUM_MODES, view.spectrumAnywhere)}
       {@render falseColor(similarity.spectrumFalseColor)}
     </div>
     {#each SPECTRUM_SURVEYS as survey (survey)}

@@ -8,7 +8,7 @@ This repository is the alphaUniverse website, built on the [`alphauniverse`](htt
 | ------------- | -------------------------------------------- |
 | `server/`     | FastAPI app, display code and the map builds |
 | `web/`        | Web app                                      |
-| `scripts/`    | OpenAPI, test fixture                        |
+| `scripts/`    | OpenAPI                                      |
 | `benchmarks/` | Benchmarks of the server on Modal            |
 | `tests/`      | pytest suite                                 |
 | `docs/`       | Sphinx documentation and benchmark reports   |
@@ -67,7 +67,6 @@ uv run --group docs make -C docs html
 - No no-ops: passing a parameter its default, redeclaring a type a value already has, or guarding a case that cannot happen. Typing constants is fine.
 - No hand-rolling: if appropriate, use library rather than writing our own code.
 - No linter-ignore rules, except excluding generated or vendored paths and settings a tool's documentation recommends.
-- Do not add comments or docstrings (leave ones from generated, vendored, or scaffold files alone).
 - Maximize usage of OpenAPI. If it exists on both the backend and the web, it goes in OpenAPI.
 - Import what the `alphauniverse` library exports instead of copying it. Code it does not export is kept as a separate copy here.
 
@@ -104,7 +103,7 @@ uv run --group docs make -C docs html
 
 - The documentation is both for the user to read and serves as internal documentation (readable by the public, but contains details on specific implementations and behind-the-scenes processes, decisions, and assumptions).
 - State only measured figures, or figures computed from them with the computation shown and consistent units.
-- Only use the full dataset (never the fixture) to measure production behavior.
+- Only use the full dataset (never the test products) to measure production behavior.
 - Do not mix figures from different machines or thread layouts in the same table.
 
 ## Writing

@@ -13,6 +13,12 @@ Glossary
    AION prediction Gram
       A :term:`mode`'s :term:`AION predictions <AION prediction>` compared with each other at the :term:`typical depth`: minus half the squared distance between every pair. See :doc:`dev/reference`.
 
+   inverted file index
+      A set of vectors split into clusters, each listed under its centroid, so a search compares a query with the centroids and reads only the clusters of the most similar ones. See :doc:`methods/similarity-search`.
+
+   slot vector
+      A :term:`slot`'s :term:`prediction` as one unit vector: AION's vectors for each :term:`code` of the slot's kind of token, weighted by the code's probability. See :doc:`methods/similarity-search`.
+
    typical depth
       The median inverse variance of each pixel or value over the galaxies with data in a :term:`mode`.
 
@@ -62,7 +68,7 @@ Glossary
       The average of a galaxy's encoded :term:`embeddings <embedding>`, one vector per galaxy.
 
    mode
-      One kind of observation from one survey: the Legacy Survey or HSC image, the DESI or SDSS spectrum, the Legacy Survey or HSC catalog values, or the redshift. Similarity search scores each mode separately.
+      One kind of observation from one survey: the Legacy Survey or HSC image, the DESI or SDSS spectrum, the Legacy Survey or HSC catalog values, or the redshift.
 
    parametric UMAP
       A small network trained to place embeddings on a two-dimensional map so that embeddings that are neighbors in 768 dimensions stay neighbors :cite:p:`sainburg2021parametric`.
@@ -95,4 +101,4 @@ Glossary
       Tencent's model that places images, plots and text in one space, so that a picture and a description of it lie close together; text search uses its 9-billion-parameter version, cut to 1,024 dimensions. See :doc:`methods/text-search`.
 
    whole-mode search
-      Search over every slot of each chosen :term:`mode`, ranked from the modes' :term:`token embeddings <token embedding>`. See :doc:`methods/similarity-search`.
+      Search over every slot of each chosen :term:`mode` at once, ranked by the mean of each galaxy's :term:`slot vectors <slot vector>` before normalizing. See :doc:`methods/similarity-search`.

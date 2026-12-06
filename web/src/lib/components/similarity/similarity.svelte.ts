@@ -65,8 +65,6 @@ export class Similarity {
   readonly tableValueMap: Float32Array | null
   readonly tableValueDomain: Extent | null
   readonly tableValueHeat: Heat | null
-  readonly contributionModes: ModeName[]
-  readonly contributionLimit: number
   readonly modes: ModeName[]
 
   constructor(galaxy: GalaxyId) {
@@ -81,15 +79,7 @@ export class Similarity {
     const whole = $derived(view.searchBy.value === 'whole')
     const selections = $derived(byMode((mode) => view.patches[mode].value))
     const selection = $derived(
-      whole
-        ? null
-        : search.selection(
-            galaxy,
-            selections,
-            view.tableValues.value,
-            view.imageAnywhere.value,
-            view.spectrumAnywhere.value
-          )
+      whole ? null : search.selection(galaxy, selections, view.tableValues.value)
     )
     this.#selected = $derived(selection !== null)
     this.modes = $derived(
@@ -98,16 +88,7 @@ export class Similarity {
       )
     )
     this.draft = $derived(
-      search.request(
-        whole
-          ? search.modeSelection(
-              galaxy,
-              this.modes,
-              view.imageAnywhere.value,
-              view.spectrumAnywhere.value
-            )
-          : selection
-      )
+      search.request(whole ? search.modeSelection(galaxy, this.modes) : selection)
     )
     this.#result = createQuery(() => similarityQuery(view.searched.value))
     this.#coverage = createQuery(() => coverageQuery(galaxy))
@@ -141,17 +122,6 @@ export class Similarity {
     this.tableValueMap = $derived(saliency ? saliency.tableValues : (result?.tableValueMap ?? null))
     this.tableValueDomain = $derived(this.tableValueMap && extent(this.tableValueMap))
     this.tableValueHeat = $derived(this.tableValueDomain && continuous(this.tableValueDomain))
-    const contributions = $derived(result?.contributions ?? {})
-    this.contributionModes = $derived(
-      (Object.keys(MODES) as ModeName[]).filter((mode) => mode in contributions)
-    )
-    this.contributionLimit = $derived(
-      Object.values(contributions).reduce(
-        (limit, values) =>
-          values.subarray(1).reduce((most, value) => Math.max(most, Math.abs(value)), limit),
-        0
-      )
-    )
   }
 
   patchesOf(mode: TokenMode): number[] {
@@ -243,8 +213,7 @@ export class Similarity {
 
   readonly score = (value: number): string => `similarity ${Math.min(1, value).toFixed(DECIMALS)}`
 
-  readonly total = (value: number): string =>
-    this.wholeResult ? `score ${value.toFixed(DECIMALS)}` : this.score(value)
+  readonly total = (value: number): string => `cosine similarity ${value.toFixed(DECIMALS)}`
 
   readonly correlation: Caption = (value) => `partial correlation ${value.toFixed(DECIMALS)}`
 
@@ -254,10 +223,6 @@ export class Similarity {
 
   scoreAt(index: number): number {
     return this.#result.data?.scores[index] ?? 0
-  }
-
-  contributionAt(mode: ModeName, index: number): number {
-    return must(this.#result.data?.contributions[mode], `${mode}'s contributions`)[index]
   }
 
   mapAt(mode: TokenMode, index: number): Float32Array {

@@ -5,7 +5,7 @@ from typing import Any
 
 import modal
 import numpy as np
-import pyarrow.parquet as pq
+import pyarrow as pa
 import torch
 from alphauniverse.config import (
     DATASET_REVISION,
@@ -13,7 +13,7 @@ from alphauniverse.config import (
     REDSHIFT_COLUMNS,
     STORE_COLUMNS,
 )
-from alphauniverse.encoding.store import tokens
+from alphauniverse.encoding.store import TOKENS_STORE
 from alphauniverse.predictions.build import aion_predictions
 from alphauniverse.predictions.build import predictions as predictions_module
 from alphauniverse.predictions.build.observations import observed
@@ -22,9 +22,9 @@ from tqdm import tqdm
 
 from benchmarks.common import environment, git, memory
 from modal_app import CACHE_PATH, build_image, cache_volume
-from server.config import server_artifact
 from server.projection.build import properties
 from server.projection.build.properties import measured_redshifts
+from server.projection.store import PROPERTIES_STORE
 
 app = modal.App("alphauniverse-redshift-quality")
 image = build_image.add_local_python_source("modal_app")
@@ -42,7 +42,12 @@ TARGET = {
 def hidden(galaxies: np.ndarray) -> np.ndarray:
     blank = dict.fromkeys(column for column in STORE_COLUMNS if column not in KEPT)
     found = []
-    for row in tqdm(tokens().select(KEPT).take(galaxies).to_pylist(), desc="encode"):
+    for row in tqdm(
+        pa.table({column: TOKENS_STORE.cells(column) for column in KEPT})
+        .take(galaxies)
+        .to_pylist(),
+        desc="encode",
+    ):
         predicted = predictions_module.predictions(
             predictions_module.inputs(row | blank), TARGET
         )
@@ -78,9 +83,7 @@ def measure() -> dict[str, Any]:
     galaxies = observed(REDSHIFT)
     values, surveys = measured_redshifts(galaxies)
     surveys = np.array(surveys)
-    shipped = pq.read_table(
-        server_artifact("properties"), columns=[f"{REDSHIFT}_predicted"]
-    )
+    shipped = PROPERTIES_STORE.table([f"{REDSHIFT}_predicted"])
     medians = {
         "stored": shipped.column(0).to_numpy()[galaxies],
         "hidden": hidden(galaxies),

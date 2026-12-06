@@ -63,7 +63,7 @@ def search_ecsv(
     found = encoding.rows(galaxies)
     observed = {column: encoding.observed(column)[found] for column in OBSERVATIONS}
     table = identities(found)
-    table["score" if whole else "similarity"] = scores.astype(np.float32)
+    table["score"] = scores.astype(np.float32)
     for mode, survey in (IMAGE_MODES | SPECTRUM_MODES).items():
         values = maps[mode]
         if mode in IMAGE_MODES:

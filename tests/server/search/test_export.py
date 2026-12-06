@@ -7,6 +7,7 @@ from server.search.queries import Search
 
 
 def test_an_unobserved_galaxy_masks_its_whole_map_and_nothing_else() -> None:
+    """A galaxy without an observation is masked across its whole map, and only it."""
     column = masked(np.ones((3, 2, 2)), np.array([True, False, True]))
 
     assert column.mask.all(axis=(1, 2)).tolist() == [False, True, False]
@@ -14,8 +15,9 @@ def test_an_unobserved_galaxy_masks_its_whole_map_and_nothing_else() -> None:
 
 
 def test_the_selection_names_grid_cells_wavelengths_and_catalog_values() -> None:
+    """The download's metadata names the selection in grid cells, wavelengths and column names."""
     query = Search.model_construct(
-        galaxy="fixture-0",
+        galaxy="galaxy-0",
         ls_image=(IMAGE_GRID + 2,),
         desi_spectrum=(3,),
         table_values=(0, 1),

@@ -1,41 +1,35 @@
 import numpy as np
-import pyarrow as pa
-import pyarrow.compute as pc
 import pytest
 from aion.modalities import DESISpectrum, LegacySurveyImage
-from alphauniverse.config import (
-    DATASET_LS_SUFFIX,
-    TOKEN_SURVEYS,
-    artifact,
-)
-from datasets import Dataset
+from alphauniverse.config import DATASET_LS_SUFFIX, TOKEN_SURVEYS
 from fastapi.testclient import TestClient
 
-
-def _stored(role: str) -> pa.Table:
-    return pa.ipc.open_file(artifact(role)).read_all()
+from tests.products import Fakes
 
 
-@pytest.mark.parametrize("galaxy", ["fixture-0", "fixture-1", "fixture-6"])
-@pytest.mark.usefixtures("identified")
-def test_coverage_reports_every_survey(client: TestClient, galaxy: str) -> None:
-    stored = _stored("tokens").filter(pc.field("object_id") == galaxy)
-    rows = client.get(f"/galaxy/{galaxy}").json()
+@pytest.mark.parametrize("galaxy", [0, 1, 6])
+def test_coverage_reports_every_survey(
+    client: TestClient, products: Fakes, galaxy: int
+) -> None:
+    """Each survey flag says whether the galaxy has tokens from that survey."""
+    rows = client.get(f"/galaxy/galaxy-{galaxy}").json()
 
     assert rows.keys() == {"object_id", "ra", "dec", *TOKEN_SURVEYS}
     for survey in TOKEN_SURVEYS:
-        assert rows[survey] is stored.column(survey)[0].is_valid
+        assert rows[survey] is products.tokens.cells(survey)[galaxy].is_valid
 
 
 def test_galaxy_is_named_by_its_legacy_survey_object_and_position(
-    client: TestClient, identified: Dataset
+    client: TestClient, products: Fakes
 ) -> None:
-    rows = client.get("/galaxy/fixture-3").json()
+    """A galaxy's identity comes from its own dataset row."""
+    rows = client.get("/galaxy/galaxy-3").json()
 
+    stored = products.dataset()[3]
     assert (rows["object_id"], rows["ra"], rows["dec"]) == (
-        identified[3][f"object_id{DATASET_LS_SUFFIX}"],
-        identified[3][f"ra{DATASET_LS_SUFFIX}"],
-        identified[3][f"dec{DATASET_LS_SUFFIX}"],
+        stored[f"object_id{DATASET_LS_SUFFIX}"],
+        stored[f"ra{DATASET_LS_SUFFIX}"],
+        stored[f"dec{DATASET_LS_SUFFIX}"],
     )
 
 
@@ -44,13 +38,12 @@ def test_galaxy_is_named_by_its_legacy_survey_object_and_position(
     [("hsc", "image/hsc/false_color"), ("desi", "spectrum/desi/false_color")],
 )
 def test_unmatched_observations_are_not_found(
-    client: TestClient, survey: str, path: str
+    client: TestClient, products: Fakes, survey: str, path: str
 ) -> None:
-    tokens = _stored("tokens")
-    untokenised = tokens.column(survey).is_valid().to_pylist().index(False)
-    galaxy = tokens.column("object_id")[untokenised]
+    """False color of an observation the galaxy lacks is a 404, not an empty body."""
+    unmatched = products.tokens.cells(survey).is_valid().to_pylist().index(False)
 
-    assert client.get(f"/galaxy/{galaxy}/{path}").status_code == 404
+    assert client.get(f"/galaxy/galaxy-{unmatched}/{path}").status_code == 404
 
 
 @pytest.mark.parametrize(
@@ -63,14 +56,12 @@ def test_unmatched_observations_are_not_found(
     ],
 )
 def test_false_color_is_an_rgb_byte_per_channel_per_slot(
-    client: TestClient, survey: str, kind: str, slots: int
+    client: TestClient, products: Fakes, survey: str, kind: str, slots: int
 ) -> None:
-    tokens = _stored("tokens")
-    galaxy = tokens.column("object_id")[
-        int(np.flatnonzero(tokens.column(survey).is_valid())[-1])
-    ]
+    """False color skips each cell's non-slot tokens and sends three bytes per slot."""
+    galaxy = int(np.flatnonzero(products.tokens.cells(survey).is_valid())[-1])
 
-    response = client.get(f"/galaxy/{galaxy}/{kind}/{survey}/false_color")
+    response = client.get(f"/galaxy/galaxy-{galaxy}/{kind}/{survey}/false_color")
 
     assert response.status_code == 200
     assert response.headers["content-type"] == "application/octet-stream"
@@ -93,4 +84,5 @@ def test_false_color_is_an_rgb_byte_per_channel_per_slot(
     ],
 )
 def test_an_unknown_galaxy_is_not_found(client: TestClient, path: str) -> None:
+    """Every per-galaxy route resolves the galaxy and answers 404 for an unknown one."""
     assert client.get(path.format(galaxy="unknown")).status_code == 404

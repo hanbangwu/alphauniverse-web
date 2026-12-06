@@ -1,7 +1,8 @@
 from collections.abc import Iterator
 from io import BytesIO
 from itertools import batched
-from typing import Literal
+from pathlib import Path
+from typing import Literal, Protocol
 
 import modal
 import numpy as np
@@ -9,6 +10,7 @@ import PIL.Image
 import pyarrow as pa
 import pyarrow.parquet as pq
 from aion.modalities import DESISpectrum
+from alphauniverse import config
 from alphauniverse.config import (
     AION_EMBEDDING_DIM,
     AION_SPECTRUM_ORIGIN,
@@ -17,11 +19,10 @@ from alphauniverse.config import (
     WEMM_DIM,
 )
 from alphauniverse.dataset.dataset import dataset, image, samples
-from alphauniverse.encoding.store import object_ids, source
+from alphauniverse.encoding.store import ENCODED_STORE, object_ids
 from alphauniverse.text_search.text_search import BATCH, text_model
 from tqdm import tqdm
 
-from benchmarks.artifacts import PAIRS, benchmark_artifact, missing
 from modal_app import CACHE_PATH, build_image, cache_volume
 from server.config import AION_SPECTRUM_TOKEN_WIDTH, SPECTRUM_SURVEY
 from server.dataset.dataset import smoothed
@@ -35,6 +36,40 @@ TEXT_SURVEYS: dict[TextModality, str] = {
     "image": "ls",
     "spectrum": SPECTRUM_SURVEY,
 }
+PAIRS = pa.schema(
+    [
+        pa.field("object_id", pa.string(), nullable=False),
+        pa.field("aion", pa.list_(pa.float32(), AION_EMBEDDING_DIM)),
+        pa.field("wemm", pa.list_(pa.float32(), WEMM_DIM)),
+    ]
+)
+
+
+class Pairs(Protocol):
+    """Per modality, each observed galaxy's mean AION embedding and WeMM-Embedding of its plot, ``PAIRS`` rows."""
+
+    def exists(self, modality: TextModality) -> bool: ...
+
+    def pairs(self, modality: TextModality, columns: list[str]) -> pa.Table: ...
+
+    def save(self, modality: TextModality, table: pa.Table) -> None: ...
+
+
+class PairFiles:
+    def path(self, modality: TextModality) -> Path:
+        return config.BUILD_DIR / f"pairs_{modality}.parquet"
+
+    def exists(self, modality: TextModality) -> bool:
+        return self.path(modality).exists()
+
+    def pairs(self, modality: TextModality, columns: list[str]) -> pa.Table:
+        return pq.read_table(self.path(modality), columns=columns)
+
+    def save(self, modality: TextModality, table: pa.Table) -> None:
+        pq.write_table(table, self.path(modality), compression="zstd")
+
+
+PAIRS_STORE: Pairs = PairFiles()
 
 
 def spectrum_plot(spectrum: dict[str, np.ndarray]) -> PIL.Image.Image:
@@ -72,11 +107,11 @@ def mean_embeddings(survey: str) -> tuple[np.ndarray, np.ndarray]:
     count = len(dataset())
     means = np.zeros((count, AION_EMBEDDING_DIM), dtype=np.float32)
     held = np.zeros(count, dtype=bool)
-    start = 0
-    batches = source("encoded").to_batches(columns=[survey], batch_size=CHUNK)
-    for stored in tqdm(batches, desc=survey):
-        valid = stored.column(survey).is_valid()
-        cells = stored.filter(valid).column(survey)
+    column = ENCODED_STORE.cells(survey).combine_chunks()
+    for start in tqdm(range(0, len(column), CHUNK), desc=survey):
+        stored = column.slice(start, CHUNK)
+        valid = stored.is_valid()
+        cells = stored.filter(valid)
         galaxies = start + np.flatnonzero(valid.to_numpy(zero_copy_only=False))
         offsets = np.asarray(cells.offsets, dtype=np.intp)
         offsets -= offsets[0]
@@ -86,7 +121,6 @@ def mean_embeddings(survey: str) -> tuple[np.ndarray, np.ndarray]:
         sizes = np.diff(offsets)[:, None]
         means[galaxies] = np.add.reduceat(values, offsets[:-1]) / sizes
         held[galaxies] = True
-        start += stored.num_rows
     galaxy = np.flatnonzero(held).astype(np.int32)
     return galaxy, means[galaxy]
 
@@ -100,7 +134,8 @@ def generate_pairs() -> None:
                 for batch in tqdm(DOCUMENTS[modality](galaxy), desc=modality)
             ]
         )
-        pq.write_table(
+        PAIRS_STORE.save(
+            modality,
             pa.table(
                 {
                     "object_id": object_ids().take(galaxy),
@@ -111,8 +146,6 @@ def generate_pairs() -> None:
                 },
                 schema=PAIRS,
             ),
-            benchmark_artifact(f"pairs_{modality}"),
-            compression="zstd",
         )
 
 
@@ -125,7 +158,7 @@ def generate_pairs() -> None:
     volumes={CACHE_PATH: cache_volume},
 )
 def pairs() -> None:
-    if missing([f"pairs_{modality}" for modality in TEXT_SURVEYS]):
+    if not all(PAIRS_STORE.exists(modality) for modality in TEXT_SURVEYS):
         generate_pairs()
         cache_volume.commit()
 

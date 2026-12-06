@@ -4,7 +4,6 @@
   import * as Drawer from '$lib/components/ui/drawer'
   import * as NativeSelect from '$lib/components/ui/native-select'
   import { Slider } from '$lib/components/ui/slider'
-  import { Switch } from '$lib/components/ui/switch'
   import { coloringQuery, pointsQuery } from '$lib/data/queries'
   import { PROPERTIES } from '$lib/labels'
   import { getApp } from '$lib/state/app.svelte'
@@ -15,7 +14,7 @@
   const { view, mosaic, filters } = getApp()
   let open = $state(true)
 
-  const shown = createQuery(() => pointsQuery(mosaic, view.pointSet.value))
+  const shown = createQuery(() => pointsQuery(mosaic))
   const coloring = createQuery(() =>
     coloringQuery(mosaic, shown.data ?? null, view.property.value, view.everywhere)
   )
@@ -74,15 +73,6 @@
       </Button>
     </Drawer.Header>
     <div class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-2 pb-2">
-      <label class="flex items-center gap-2 text-sm font-medium">
-        <Switch
-          bind:checked={
-            () => view.pointSet.value === 'any_position',
-            (checked) => (view.pointSet.value = checked ? 'any_position' : 'same_place')
-          }
-        />
-        Any position
-      </label>
       <div class="flex flex-col gap-2">
         <div class="text-xs tracking-wider text-muted-foreground uppercase">Property</div>
         <NativeSelect.Root

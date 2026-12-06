@@ -1,24 +1,22 @@
 import numpy as np
-import pyarrow.parquet as pq
 import torch
-from alphauniverse.config import MODES, SEED
+from alphauniverse.config import SEED
 from alphauniverse.encoding.store import object_ids
 from alphauniverse.predictions.build.embeddings import BATCH, joint_embedding
-from alphauniverse.predictions.whole_mode import contributions, whole_mode_totals
 from tqdm import tqdm
 from umap import UMAP
 
-from server.config import MAPS, points, server_artifact
+from server.config import points
+from server.projection.build.whole_mode import contributions, whole_mode_totals
+from server.projection.store import MAP_POINTS_STORE
 
 NEIGHBORS = UMAP().n_neighbors - 1
 
 
-def nearest(
-    galaxies: int, anywhere: frozenset[str], count: int
-) -> tuple[torch.Tensor, torch.Tensor]:
+def nearest(galaxies: int, count: int) -> tuple[torch.Tensor, torch.Tensor]:
     parts = []
     for rows in tqdm(torch.arange(galaxies).split(BATCH), desc="search"):
-        totals = whole_mode_totals(rows.numpy(), MODES, anywhere)
+        totals = whole_mode_totals(rows.numpy())
         scored = torch.from_numpy(sum(contributions(totals).values()))
         scored[torch.arange(len(rows)), rows] = -torch.inf
         parts.append(scored.topk(count, dim=1))
@@ -42,12 +40,6 @@ def placed(
 
 def generate_maps() -> None:
     features = joint_embedding()
-    for name, anywhere in MAPS.items():
-        pq.write_table(
-            points(
-                object_ids(),
-                placed(nearest(len(features), anywhere, NEIGHBORS), features),
-            ),
-            server_artifact(f"{name}_points"),
-            compression="zstd",
-        )
+    placements = placed(nearest(len(features), NEIGHBORS), features)
+    with MAP_POINTS_STORE.writer() as writer:
+        writer.write_table(points(object_ids(), placements))

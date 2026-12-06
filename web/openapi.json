@@ -74,7 +74,6 @@
             "required": true,
             "schema": {
               "enum": [
-                "same_place",
                 "any_position",
                 "mean",
                 "full"
@@ -889,25 +888,6 @@
               "default": [],
               "title": "Table Values"
             }
-          },
-          {
-            "name": "anywhere",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "array",
-              "items": {
-                "enum": [
-                  "ls_image",
-                  "hsc_image",
-                  "desi_spectrum",
-                  "sdss_spectrum"
-                ],
-                "type": "string"
-              },
-              "default": [],
-              "title": "Anywhere"
-            }
           }
         ],
         "responses": {
@@ -1041,25 +1021,6 @@
             }
           },
           {
-            "name": "anywhere",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "array",
-              "items": {
-                "enum": [
-                  "ls_image",
-                  "hsc_image",
-                  "desi_spectrum",
-                  "sdss_spectrum"
-                ],
-                "type": "string"
-              },
-              "default": [],
-              "title": "Anywhere"
-            }
-          },
-          {
             "name": "observed_only",
             "in": "query",
             "required": false,
@@ -1153,26 +1114,6 @@
               },
               "minItems": 1,
               "title": "Modes"
-            }
-          },
-          {
-            "name": "anywhere",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "array",
-              "uniqueItems": true,
-              "items": {
-                "enum": [
-                  "ls_image",
-                  "hsc_image",
-                  "desi_spectrum",
-                  "sdss_spectrum"
-                ],
-                "type": "string"
-              },
-              "default": [],
-              "title": "Anywhere"
             }
           },
           {
@@ -1329,25 +1270,6 @@
             }
           },
           {
-            "name": "anywhere",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "array",
-              "items": {
-                "enum": [
-                  "ls_image",
-                  "hsc_image",
-                  "desi_spectrum",
-                  "sdss_spectrum"
-                ],
-                "type": "string"
-              },
-              "default": [],
-              "title": "Anywhere"
-            }
-          },
-          {
             "name": "observed_only",
             "in": "query",
             "required": false,
@@ -1440,26 +1362,6 @@
               },
               "minItems": 1,
               "title": "Modes"
-            }
-          },
-          {
-            "name": "anywhere",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "array",
-              "uniqueItems": true,
-              "items": {
-                "enum": [
-                  "ls_image",
-                  "hsc_image",
-                  "desi_spectrum",
-                  "sdss_spectrum"
-                ],
-                "type": "string"
-              },
-              "default": [],
-              "title": "Anywhere"
             }
           },
           {

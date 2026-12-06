@@ -30,14 +30,3 @@ export const TABLE_MODES: Partial<Record<TableRow['section'], ModeName>> = {
 
 export const isPatchMode = (mode: ModeName): mode is TokenMode =>
   (PATCH_MODES as readonly ModeName[]).includes(mode)
-
-export function anywhereModes(
-  modes: readonly ModeName[],
-  imageAnywhere: boolean,
-  spectrumAnywhere: boolean
-): TokenMode[] {
-  return [
-    ...(imageAnywhere ? IMAGE_MODES : []),
-    ...(spectrumAnywhere ? SPECTRUM_MODES : [])
-  ].filter((mode) => modes.includes(mode))
-}

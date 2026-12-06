@@ -1,6 +1,5 @@
 import numpy as np
 import pyarrow as pa
-import pyarrow.parquet as pq
 from alphauniverse.config import (
     DATASET_LS_SUFFIX,
     LS_ZERO_POINT,
@@ -29,8 +28,8 @@ from server.config import (
     LS_PROPERTIES,
     PROPERTIES,
     SPECTRAL_PROPERTIES,
-    server_artifact,
 )
+from server.projection.store import PROPERTIES_STORE
 
 ALPHAS = np.logspace(-3, 4, 15)
 FOLDS = KFold(shuffle=True, random_state=SEED)
@@ -159,8 +158,8 @@ def spread_quantiles(
 def predicted_redshifts() -> tuple[np.ndarray, np.ndarray]:
     values = aion_predictions.bin_values(REDSHIFT)[0]
     batches = [
-        predictions.table_value_probabilities(rows, REDSHIFT)[:, 0]
-        for rows in predictions.predictions().select([REDSHIFT]).to_batches()
+        rows.table_values(REDSHIFT)[:, 0]
+        for rows in predictions.PREDICTIONS_STORE.batches()
     ]
     lower, median, upper = (
         np.concatenate([spread_quantiles(found, values, share) for found in batches])
@@ -205,4 +204,4 @@ def generate_properties() -> None:
         for name, values in columns.items()
     }
     table = pa.table({"object_id": object_ids()} | arrays, schema=PROPERTIES)
-    pq.write_table(table, server_artifact("properties"))
+    PROPERTIES_STORE.save(table)
