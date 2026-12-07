@@ -10,7 +10,7 @@ from alphauniverse.predictions.store import (
     PREDICTIONS_STORE,
     basis,
 )
-from alphauniverse.search.slot_search import master_menu
+from alphauniverse.search.slot_level_search import master_menu
 from alphauniverse.search.store import SLOT_INDEX_STORE, WHOLE_MODE_INDEX_STORE
 from fastapi import Depends, FastAPI
 

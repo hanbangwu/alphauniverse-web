@@ -35,7 +35,7 @@ Features in code
 =========================== ========================================
 Feature                     Code
 =========================== ========================================
-Similarity search           ``alphauniverse.search_by_patch``
+Slot-level search           ``alphauniverse.search_by_slot``
 Whole-mode search           ``alphauniverse.search_by_mode``
 Query map                   ``alphauniverse.saliency``
 Text search                 ``alphauniverse.search_by_text``

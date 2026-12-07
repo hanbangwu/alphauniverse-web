@@ -147,9 +147,9 @@ def get_saliency(query: Annotated[Selection, Query()]) -> Response:
     return arrow(pa.record_batch(columns, schema=pa.schema(fields)))
 
 
-def patch_search(query: Search) -> alphauniverse.SearchByPatchResults:
+def patch_search(query: Search) -> alphauniverse.SearchBySlotResults:
     return searched(
-        alphauniverse.search_by_patch,
+        alphauniverse.search_by_slot,
         query.galaxy,
         **masks(query),
         observed_only=query.observed_only,
