@@ -1,4 +1,3 @@
-import os
 from pathlib import Path
 from typing import Literal
 
@@ -7,7 +6,6 @@ import pyarrow as pa
 from aion.fourm.modality_info import MODALITY_INFO
 from alphauniverse.config import (
     AION_SPECTRUM_PIXEL,
-    BUILD_DIR,
     DATASET_DESI_SUFFIX,
     DATASET_HSC_SUFFIX,
     DATASET_LS_SUFFIX,
@@ -16,7 +14,7 @@ from alphauniverse.config import (
     TOKEN_GRAMS,
 )
 
-SERVER_DIR = Path(os.environ.get("ALPHAUNIVERSE_SERVER_DIR", BUILD_DIR))
+SERVER_DIR = Path("/cache")
 
 AION_SPECTRUM_TOKEN_WIDTH = 32 * AION_SPECTRUM_PIXEL
 SPECTRUM_SMOOTHING_SIGMA = 2

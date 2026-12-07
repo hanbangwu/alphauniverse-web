@@ -14,12 +14,12 @@ Download the library's products into ``artifacts`` (the library's documentation 
    ACCESS_PASSWORD=local uv run fastapi dev server/main.py
    cd web && bun install && bun run dev
 
-Enter the same password at ``/login``. The server's products (``properties`` and the points) are not on Hugging Face; copy them from the volume into ``ALPHAUNIVERSE_SERVER_DIR``. The API reads the Hugging Face dataset (24.33 GB at the pinned revision). The first text search downloads WeMM-Embedding.
+Enter the same password at ``/login``. The server's products (``properties`` and the points) are not on Hugging Face; the server reads them from ``/cache``, so copy them there from the volume. The API reads the Hugging Face dataset (24.33 GB at the pinned revision). The first text search downloads WeMM-Embedding.
 
 Build the server's artifacts
 ----------------------------
 
-The server's artifacts are built on Modal, from the library's artifacts at ``/cache``, into ``ALPHAUNIVERSE_SERVER_DIR`` (``ALPHAUNIVERSE_DATA_DIR`` by default); see :doc:`reference` for what each writes:
+The server's artifacts are built on Modal, from the library's artifacts at ``/cache/artifacts``, into ``/cache``; see :doc:`reference` for what each writes:
 
 .. code-block:: sh
 

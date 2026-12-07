@@ -21,8 +21,7 @@ app = modal.App("alphauniverse")
 cache_volume = modal.Volume.from_name("alphauniverse-cache", create_if_missing=True)
 
 environment = {
-    "ALPHAUNIVERSE_DATA_DIR": CACHE_PATH,
-    "ALPHAUNIVERSE_SERVER_DIR": CACHE_PATH,
+    "ALPHAUNIVERSE_DATA_DIR": f"{CACHE_PATH}/artifacts",
     "HF_HOME": CACHE_PATH,
     "WANDB_DIR": CACHE_PATH,
 }
