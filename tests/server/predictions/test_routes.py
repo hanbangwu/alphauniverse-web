@@ -70,7 +70,7 @@ def test_spectrum_aion_prediction_without_that_spectrum_is_the_shape_on_the_code
 ) -> None:
     """Without an observed spectrum to scale to, the prediction is sent as stored on AION's grid."""
     unobserved = Dataset.from_dict({TOKEN_SURVEYS[survey]: [None, None]})
-    monkeypatch.setattr(dataset_module, "dataset", lambda: unobserved)
+    monkeypatch.setattr(dataset_module, "source", lambda: unobserved)
 
     response = client.get(f"/galaxy/galaxy-1/spectrum/{survey}/aion_prediction")
 
@@ -101,7 +101,7 @@ def test_table_rows_lead_with_the_redshifts_then_name_their_catalog_and_table_va
             f"ZWARNING{DATASET_SDSS_SUFFIX}": [False],
         }
     )
-    monkeypatch.setattr(dataset_module, "dataset", lambda: rows)
+    monkeypatch.setattr(dataset_module, "source", lambda: rows)
     table_columns.cache_clear()
 
     response = client.get("/galaxy/galaxy-0/table")
@@ -183,7 +183,7 @@ def test_aion_s_redshift_shows_beside_the_one_it_reads_or_else_desi_z(
             f"ZWARNING{DATASET_SDSS_SUFFIX}": [sdss_flagged],
         }
     )
-    monkeypatch.setattr(dataset_module, "dataset", lambda: rows)
+    monkeypatch.setattr(dataset_module, "source", lambda: rows)
     table_columns.cache_clear()
 
     response = client.get("/galaxy/galaxy-0/table")

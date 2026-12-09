@@ -16,7 +16,7 @@ def runs(products: Fakes) -> Iterator[list[dict[str, pa.Table]]]:
     with pytest.MonkeyPatch.context() as patch, using(fakes()) as found:
         patch.setattr(umap_module, "WANDB_MODE", "disabled")
         patch.setattr(umap_module, "EPOCHS", 1)
-        populate(GALAXIES)
+        populate(found, GALAXIES)
         tables = []
         for _ in range(2):
             umap_module.generate_projections()

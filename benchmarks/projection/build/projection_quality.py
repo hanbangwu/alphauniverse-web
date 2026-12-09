@@ -5,10 +5,10 @@ from typing import Any
 
 import modal
 import numpy as np
-from alphauniverse.config import DATASET_REVISION, SEED
+from alphauniverse.config import SEED
 
 from benchmarks.common import environment, git, memory
-from modal_app import CACHE_PATH, build_image, cache_volume
+from modal_app import CACHE_PATH, DATA_REVISION, build_image, cache_volume
 
 app = modal.App("alphauniverse-projection")
 image = build_image.add_local_python_source("modal_app")
@@ -90,7 +90,7 @@ def benchmark_projection_quality() -> dict[str, Any]:
 def main() -> None:
     report = {
         "commit": git("describe", "--always", "--dirty"),
-        "revision": DATASET_REVISION,
+        "revision": DATA_REVISION,
         "date": datetime.now(UTC).isoformat(timespec="seconds"),
         **benchmark_projection_quality.remote(),
     }

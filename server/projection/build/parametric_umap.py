@@ -7,7 +7,6 @@ import torch
 import torch.nn.functional as F
 from alphauniverse.config import (
     AION_EMBEDDING_DIM,
-    DATASET_REVISION,
     SEED,
     STORE_COLUMNS,
     WANDB_ENTITY,
@@ -15,7 +14,8 @@ from alphauniverse.config import (
     WANDB_PROJECT,
     device,
 )
-from alphauniverse.encoding.store import ENCODED_STORE, object_ids
+from alphauniverse.data import data
+from alphauniverse.encoding.store import object_ids
 from sklearn.model_selection import train_test_split
 from torch import nn
 from tqdm import tqdm
@@ -23,6 +23,7 @@ from umap import UMAP
 from umap.umap_ import find_ab_params, fuzzy_simplicial_set
 
 from server.config import points, server_artifact
+from server.projection.build.library_products import encoded
 from server.projection.store import FULL_POINTS_STORE, MEAN_POINTS_STORE
 
 BATCH = 1024
@@ -84,7 +85,7 @@ CHUNK = 128
 
 def stream() -> Iterator[tuple[np.ndarray, np.ndarray, np.ndarray]]:
     for survey in STORE_COLUMNS:
-        column = ENCODED_STORE.cells(survey).combine_chunks()
+        column = encoded().cells(survey).combine_chunks()
         for start in range(0, len(column), CHUNK):
             stored = column.slice(start, CHUNK)
             valid = stored.is_valid()
@@ -167,7 +168,6 @@ def fit_parametric_umap(training: np.ndarray, validation: np.ndarray) -> Paramet
         project=WANDB_PROJECT,
         job_type="train",
         tags=["parametric_umap"],
-        group=DATASET_REVISION,
         mode=WANDB_MODE,
         config={
             "optimizer": "Adam",
@@ -216,7 +216,7 @@ def fit_parametric_umap(training: np.ndarray, validation: np.ndarray) -> Paramet
 
 def embedding_count() -> int:
     return sum(
-        pc.sum(pc.list_value_length(ENCODED_STORE.cells(survey)), min_count=0).as_py()
+        pc.sum(pc.list_value_length(encoded().cells(survey)), min_count=0).as_py()
         for survey in STORE_COLUMNS
     )
 
@@ -250,7 +250,7 @@ def scan(count: int, chosen: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 
 
 def generate_projections() -> None:
-    identifiers = object_ids()
+    identifiers = object_ids(data().tokens)
     count = len(identifiers)
 
     training, validation = split(sample())

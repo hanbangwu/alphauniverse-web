@@ -4,14 +4,10 @@ from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING
 
 from alphauniverse.config import MODES, OBSERVATIONS, galaxy_count
+from alphauniverse.data import data
 from alphauniverse.encoding.store import object_ids, observed
-from alphauniverse.predictions.store import (
-    AION_PREDICTIONS_STORE,
-    PREDICTIONS_STORE,
-    basis,
-)
+from alphauniverse.predictions.store import fitted_basis
 from alphauniverse.search.slot_level_search import master_menu
-from alphauniverse.search.store import SLOT_INDEX_STORE, WHOLE_MODE_INDEX_STORE
 from fastapi import Depends, FastAPI
 
 from server.dataset import routes as dataset_routes
@@ -31,17 +27,17 @@ if TYPE_CHECKING:
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     galaxy_count()
-    PREDICTIONS_STORE.count()
-    basis()
+    data().predictions.count()
+    fitted_basis(data().predictions)
     image_lattice()
     spectrum_lattice()
-    object_ids()
+    object_ids(data().tokens)
     for column in OBSERVATIONS:
-        observed(column)
+        observed(data().tokens, column)
     for mode in MODES:
-        AION_PREDICTIONS_STORE.prediction(mode, [0])
-    master_menu(SLOT_INDEX_STORE)
-    master_menu(WHOLE_MODE_INDEX_STORE)
+        data().aion_predictions.prediction(mode, [0])
+    master_menu(data().slot_index)
+    master_menu(data().whole_mode_index)
     yield
 
 

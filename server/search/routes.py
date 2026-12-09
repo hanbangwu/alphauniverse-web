@@ -10,6 +10,7 @@ from alphauniverse.config import (
     SPECTRUM_MODES,
     TABLE_MODES,
 )
+from alphauniverse.data import data
 from alphauniverse.encoding.store import observed, rows
 from alphauniverse.library import INTERNAL_MODES
 from alphauniverse.search.pql import (
@@ -99,7 +100,7 @@ def search_response(
     galaxies: list[str],
     predicted: list[list[str]],
 ) -> Response:
-    found = rows(galaxies)
+    found = rows(data().tokens, galaxies)
     observations = pa.list_(pa.field("item", pa.string(), nullable=False))
     fields = [
         *fields,
@@ -111,7 +112,7 @@ def search_response(
     ]
     columns = [
         *columns,
-        *(pa.array(observed(column)[found]) for column in OBSERVATIONS),
+        *(pa.array(observed(data().tokens, column)[found]) for column in OBSERVATIONS),
         pa.array(
             [
                 list(

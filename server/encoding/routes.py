@@ -1,7 +1,7 @@
 import numpy as np
 from aion.modalities import LegacySurveyImage
 from alphauniverse.config import TOKEN_SURVEYS, ImageSurvey, SpectrumSurvey
-from alphauniverse.encoding.store import TOKENS_STORE
+from alphauniverse.data import data
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import Response
 from pydantic import BaseModel
@@ -31,7 +31,8 @@ def get_galaxy(row: Row) -> Galaxy:
     return Galaxy(
         **identity(row),
         **{
-            survey: TOKENS_STORE.cells(survey)[row].is_valid for survey in TOKEN_SURVEYS
+            survey: data().tokens.cells(survey)[row].is_valid
+            for survey in TOKEN_SURVEYS
         },
     )
 
@@ -42,7 +43,7 @@ def get_galaxy(row: Row) -> Galaxy:
     responses={200: {"content": BINARY_OCTET}},
 )
 def get_image_false_color(galaxy: str, row: Row, survey: ImageSurvey) -> Response:
-    cell = TOKENS_STORE.cells(survey)[row]
+    cell = data().tokens.cells(survey)[row]
     if not cell.is_valid:
         raise HTTPException(404, f"galaxy {galaxy} has no {survey} image")
     codes = np.asarray(cell.values)[: LegacySurveyImage.num_tokens]
@@ -58,7 +59,7 @@ def get_image_false_color(galaxy: str, row: Row, survey: ImageSurvey) -> Respons
     responses={200: {"content": BINARY_OCTET}},
 )
 def get_spectrum_false_color(galaxy: str, row: Row, survey: SpectrumSurvey) -> Response:
-    cell = TOKENS_STORE.cells(survey)[row]
+    cell = data().tokens.cells(survey)[row]
     if not cell.is_valid:
         raise HTTPException(404, f"galaxy {galaxy} has no {survey} spectrum")
     codes = np.asarray(cell.values)[1:]

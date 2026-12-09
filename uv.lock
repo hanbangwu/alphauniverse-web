@@ -213,7 +213,7 @@ wheels = [
 [[package]]
 name = "alphauniverse"
 version = "0.0.1"
-source = { git = "https://github.com/hanbangwu/alphauniverse?branch=library#06e2df6663962708e8baf2a2dde023afcf075063" }
+source = { git = "https://github.com/hanbangwu/alphauniverse?branch=library#9ff25bbe1cbea16a4777c3241702004de4b2655d" }
 dependencies = [
     { name = "annotated-types" },
     { name = "astropy" },

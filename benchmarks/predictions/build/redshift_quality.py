@@ -8,12 +8,11 @@ import numpy as np
 import pyarrow as pa
 import torch
 from alphauniverse.config import (
-    DATASET_REVISION,
     REDSHIFT,
     REDSHIFT_COLUMNS,
     STORE_COLUMNS,
 )
-from alphauniverse.encoding.store import TOKENS_STORE
+from alphauniverse.data import data
 from alphauniverse.predictions.build import aion_predictions
 from alphauniverse.predictions.build import predictions as predictions_module
 from alphauniverse.predictions.build.observations import observed
@@ -21,7 +20,7 @@ from astropy.stats import mad_std
 from tqdm import tqdm
 
 from benchmarks.common import environment, git, memory
-from modal_app import CACHE_PATH, build_image, cache_volume
+from modal_app import CACHE_PATH, DATA_REVISION, build_image, cache_volume
 from server.projection.build import properties
 from server.projection.build.properties import measured_redshifts
 from server.projection.store import PROPERTIES_STORE
@@ -43,7 +42,7 @@ def hidden(galaxies: np.ndarray) -> np.ndarray:
     blank = dict.fromkeys(column for column in STORE_COLUMNS if column not in KEPT)
     found = []
     for row in tqdm(
-        pa.table({column: TOKENS_STORE.cells(column) for column in KEPT})
+        pa.table({column: data().tokens.cells(column) for column in KEPT})
         .take(galaxies)
         .to_pylist(),
         desc="encode",
@@ -80,7 +79,7 @@ def scored(medians: np.ndarray, values: np.ndarray) -> dict[str, Any]:
     volumes={CACHE_PATH: cache_volume},
 )
 def measure() -> dict[str, Any]:
-    galaxies = observed(REDSHIFT)
+    galaxies = observed(data().tokens, REDSHIFT)
     values, surveys = measured_redshifts(galaxies)
     surveys = np.array(surveys)
     shipped = PROPERTIES_STORE.table([f"{REDSHIFT}_predicted"])
@@ -109,7 +108,7 @@ def measure() -> dict[str, Any]:
 def main() -> None:
     report = {
         "commit": git("describe", "--always", "--dirty"),
-        "revision": DATASET_REVISION,
+        "revision": DATA_REVISION,
         "date": datetime.now(UTC).isoformat(timespec="seconds"),
         **measure.remote(),
     }

@@ -10,9 +10,9 @@ The [**alphaUniverse website**](https://alphauniverse.aiforscientists.org) is a 
 Run the website locally with [uv](https://docs.astral.sh/uv/) and [bun](https://bun.sh):
 
 ```sh
-uv run hf download hanbangwu/alphauniverse --repo-type dataset --local-dir artifacts  # download data products
-ACCESS_PASSWORD=local uv run fastapi dev server/main.py                               # start server
-cd web && bun install && bun run dev                                                  # start web app
+export ALPHAUNIVERSE_DATA=hanbangwu/alphauniverse ALPHAUNIVERSE_SOURCE_REPO=hanbangwu/alphauniverse-cosmos  # name the data products and their dataset
+ACCESS_PASSWORD=local uv run fastapi dev server/main.py                                                     # start server
+cd web && bun install && bun run dev                                                                        # start web app
 ```
 
 See the [developer docs](docs/dev/how-to.rst) for building the server's data products and running the tests.

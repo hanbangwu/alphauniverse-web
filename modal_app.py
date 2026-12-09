@@ -15,13 +15,16 @@ SERVING_MAX_INPUTS = 16
 SERVING_MAX_CONTAINERS = 1
 SERVING_SCALEDOWN_WINDOW = 5 * 60
 SERVING_ENVIRONMENT = {"OPENBLAS_NUM_THREADS": "1"}
+DATA_REVISION = "246db880706381e3123eb6364fa103f14f59c99e"
 
 app = modal.App("alphauniverse")
 
 cache_volume = modal.Volume.from_name("alphauniverse-cache", create_if_missing=True)
 
 environment = {
-    "ALPHAUNIVERSE_DATA_DIR": f"{CACHE_PATH}/artifacts",
+    "ALPHAUNIVERSE_DATA": "hanbangwu/alphauniverse",
+    "ALPHAUNIVERSE_DATA_REVISION": DATA_REVISION,
+    "ALPHAUNIVERSE_SOURCE_REPO": "hanbangwu/alphauniverse-cosmos",
     "HF_HOME": CACHE_PATH,
     "WANDB_DIR": CACHE_PATH,
 }

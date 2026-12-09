@@ -1,3 +1,4 @@
+import os
 from functools import cache
 
 import numpy as np
@@ -8,14 +9,20 @@ from alphauniverse.config import (
     TOKEN_SURVEYS,
     SpectrumSurvey,
 )
-from alphauniverse.dataset.dataset import dataset, samples
+from alphauniverse.source import samples, source_dataset
 from astropy.convolution import Gaussian1DKernel, convolve
+from datasets import Dataset
 
 from server.config import CATALOGS, SPECTRUM_SMOOTHING_SIGMA, Catalog
 
 
+def source() -> Dataset:
+    """The dataset the library's products were built from, ``ALPHAUNIVERSE_SOURCE_REPO``."""
+    return source_dataset(os.environ["ALPHAUNIVERSE_SOURCE_REPO"])
+
+
 def fitted(shape: np.ndarray, galaxy: int, survey: SpectrumSurvey) -> np.ndarray:
-    cell = dataset().data.column(TOKEN_SURVEYS[survey])[galaxy]
+    cell = source().data.column(TOKEN_SURVEYS[survey])[galaxy]
     if not cell.is_valid:
         return shape
     wavelength, flux, ivar, mask = (
@@ -37,7 +44,7 @@ def catalog(column: str) -> Catalog | None:
 def table_columns() -> tuple[str, ...]:
     return tuple(
         field.name
-        for field in dataset().data.schema
+        for field in source().data.schema
         if (
             pa.types.is_integer(field.type)
             or pa.types.is_floating(field.type)
@@ -49,14 +56,14 @@ def table_columns() -> tuple[str, ...]:
 
 def table(galaxy: int) -> dict[str, float | int | bool | None]:
     return {
-        column: dataset().data.column(column)[galaxy].as_py()
+        column: source().data.column(column)[galaxy].as_py()
         for column in table_columns()
     }
 
 
 def identity(galaxy: int) -> dict[str, str | float]:
     return {
-        name: dataset().data.column(f"{name}{DATASET_LS_SUFFIX}")[galaxy].as_py()
+        name: source().data.column(f"{name}{DATASET_LS_SUFFIX}")[galaxy].as_py()
         for name in ("object_id", "ra", "dec")
     }
 
@@ -64,7 +71,7 @@ def identity(galaxy: int) -> dict[str, str | float]:
 def positions() -> pa.Table:
     return pa.table(
         {
-            name: dataset().data.column(f"{name}{DATASET_LS_SUFFIX}")
+            name: source().data.column(f"{name}{DATASET_LS_SUFFIX}")
             for name in ("object_id", "ra", "dec")
         }
     )
@@ -75,7 +82,7 @@ def smoothed(flux: np.ndarray) -> np.ndarray:
 
 
 def spectrum(galaxy: int, survey: SpectrumSurvey) -> pa.Table | None:
-    cell = dataset().data.column(TOKEN_SURVEYS[survey])[galaxy]
+    cell = source().data.column(TOKEN_SURVEYS[survey])[galaxy]
     if not cell.is_valid:
         return None
     return pa.table(samples(cell))

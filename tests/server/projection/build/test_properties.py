@@ -8,7 +8,7 @@ from alphauniverse.config import (
     REDSHIFT_COLUMNS,
     TOKEN_SURVEYS,
 )
-from alphauniverse.predictions.build import aion_predictions, observations
+from alphauniverse.predictions.build import aion_predictions
 from datasets import Dataset
 
 from server.config import CENTRAL, PROBED, PROPERTIES
@@ -99,8 +99,7 @@ def test_properties_hold_each_measured_value_and_a_prediction_for_every_galaxy(
             ],
         }
     )
-    monkeypatch.setattr(observations, "dataset", lambda: rows)
-    monkeypatch.setattr(properties, "dataset", lambda: rows)
+    monkeypatch.setattr(properties, "source", lambda: rows)
     bins = {
         REDSHIFT: np.linspace(
             0.01, 6, MODALITY_INFO["tok_z"]["vocab_size"], dtype=np.float32

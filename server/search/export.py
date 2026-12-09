@@ -7,6 +7,7 @@ from alphauniverse.config import (
     SPECTRUM_MODES,
     TABLE_VALUE_COLUMNS,
 )
+from alphauniverse.data import data
 from alphauniverse.encoding import store as encoding
 from astropy.table import MaskedColumn
 
@@ -60,8 +61,11 @@ def search_ecsv(
     query: Search | ModeSearch,
 ) -> str:
     whole = isinstance(query, ModeSearch)
-    found = encoding.rows(galaxies)
-    observed = {column: encoding.observed(column)[found] for column in OBSERVATIONS}
+    found = encoding.rows(data().tokens, galaxies)
+    observed = {
+        column: encoding.observed(data().tokens, column)[found]
+        for column in OBSERVATIONS
+    }
     table = identities(found)
     table["score"] = scores.astype(np.float32)
     for mode, survey in (IMAGE_MODES | SPECTRUM_MODES).items():

@@ -1,10 +1,10 @@
 import pyarrow as pa
 from alphauniverse.config import ImageSurvey, SpectrumSurvey
-from alphauniverse.dataset.dataset import image
+from alphauniverse.source import image
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import Response
 
-from server.dataset.dataset import positions, smoothed, spectrum
+from server.dataset.dataset import positions, smoothed, source, spectrum
 from server.galaxy import Row
 from server.responses import ARROW_STREAM, PNG, RevalidatedRoute, arrow
 
@@ -26,7 +26,7 @@ def get_positions() -> Response:
     responses={200: {"content": PNG}},
 )
 def get_image(galaxy: str, row: Row, survey: ImageSurvey) -> Response:
-    found = image(row, survey)
+    found = image(source(), row, survey)
     if found is None:
         raise HTTPException(404, f"galaxy {galaxy} has no {survey} image")
     return Response(found, media_type="image/png")

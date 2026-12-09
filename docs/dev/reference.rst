@@ -4,7 +4,7 @@ Reference
 How it fits together
 --------------------
 
-The website is built on the ``alphauniverse`` library, installed from its repository, which builds the library's artifacts (its documentation describes them). The server reads them from ``alphauniverse.config.BUILD_DIR``, from ``ALPHAUNIVERSE_DATA_DIR``, ``/cache/artifacts`` on Modal, and writes and reads its own in ``server.config.SERVER_DIR``, ``/cache`` on the Modal volume, each holding the products of every galaxy. Changing ``DATASET_REVISION`` overwrites them. As in the library, code reads and writes each artifact only through its store, a ``Protocol`` beside the module that reads it with a file implementation: ``server.projection.store`` for the points and ``properties``, and ``UMAP_WEIGHTS_STORE``, ``TOKEN_SEARCH_STORE``, ``PAIRS_STORE`` and ``AION_PREDICTION_EMBEDDINGS_STORE`` beside their readers. The FastAPI app in ``server/main.py`` reads them in one Modal container; the SvelteKit web app, deployed on Vercel, calls it through a rewrite of ``/api``. ``main`` deploys to Modal through ``.github/workflows/ci-cd.yml``; the server's jobs run on Modal, started by hand.
+The website is built on the ``alphauniverse`` library, installed from its repository, which builds the library's artifacts (its documentation describes them). The server reads them over HTTP from the Hugging Face dataset repository ``ALPHAUNIVERSE_DATA`` at ``ALPHAUNIVERSE_DATA_REVISION``, through ``alphauniverse.data.data()`` and, for the jobs' ``encoded`` and ``joint_embedding``, ``server.projection.build.library_products``. It reads images, spectra and the catalog from the dataset they were built from, ``ALPHAUNIVERSE_SOURCE_REPO`` at its latest revision, downloaded into ``HF_HOME``. ``modal_app.py`` sets these to ``hanbangwu/alphauniverse`` at ``DATA_REVISION``, ``hanbangwu/alphauniverse-cosmos`` and ``/cache``. The server writes and reads its own artifacts in ``server.config.SERVER_DIR``, ``/cache`` on the Modal volume, each holding the products of every galaxy; after changing ``DATA_REVISION``, rerun its jobs. As in the library, code reads and writes each artifact only through its store, a ``Protocol`` beside the module that reads it with a file implementation: ``server.projection.store`` for the points and ``properties``, and ``UMAP_WEIGHTS_STORE``, ``TOKEN_SEARCH_STORE``, ``PAIRS_STORE`` and ``AION_PREDICTION_EMBEDDINGS_STORE`` beside their readers. The FastAPI app in ``server/main.py`` reads them in one Modal container; the SvelteKit web app, deployed on Vercel, calls it through a rewrite of ``/api``. ``main`` deploys to Modal through ``.github/workflows/ci-cd.yml``; the server's jobs run on Modal, started by hand.
 
 =================================== =========================================== =========================================
 Job                                 Reads                                       Writes
@@ -25,7 +25,7 @@ Job                                 Reads                                       
 generate_pairs                      the dataset, encoded                        pairs_<modality>
 =================================== =========================================== =========================================
 
-Every artifact with one row per galaxy holds them in dataset row order, and the app relies on it without checking, so a build directory must come from one complete run. Each job commits the volume before it returns. The serving app reads images, spectra and the catalog from the dataset cached on the volume at ``DATASET_REVISION``. Similarity and whole-mode search read the library's inverted file indexes from the ``hanbangwu/alphauniverse`` dataset at ``INDEX_REVISION`` over the network: the master menus once, at start, and the probed clusters of each search on every request.
+Every artifact with one row per galaxy holds them in dataset row order, and the app relies on it without checking, so a build directory must come from one complete run. Each job commits the volume before it returns. The serving app reads what ``lifespan`` loads, including the search indexes' master menus, once, at start, and the rest of the library's products, such as the probed clusters of each search, on every request.
 
 Features in code
 ----------------
@@ -76,7 +76,7 @@ The redshift's prediction is the median of AION's predicted distribution, and it
 Benchmark files
 ~~~~~~~~~~~~~~~
 
-``neighbor_quality`` reads the library's ``aion_prediction_embedding_<mode>_anywhere`` (``aion_prediction_embedding_<mode>`` for catalog values and the redshift), which the library's ``aion_prediction_embedding_quality`` writes beside its artifacts.
+``neighbor_quality`` reads the library's ``aion_prediction_embedding_<mode>_anywhere`` (``aion_prediction_embedding_<mode>`` for catalog values and the redshift), from ``/cache/artifacts`` on the volume, where the library's ``aion_prediction_embedding_quality`` wrote them. ``generate_pairs`` writes the pairs there too.
 
 ``pairs_image`` and ``pairs_spectrum`` are Parquet, in galaxy order. ``pairs_image`` holds, for every galaxy, the mean of AION's Legacy Survey image embeddings and WeMM-Embedding's embedding of the color image; ``pairs_spectrum`` holds, for every galaxy with a DESI spectrum, the mean of AION's DESI spectrum embeddings and WeMM-Embedding's embedding of the spectrum plot:
 

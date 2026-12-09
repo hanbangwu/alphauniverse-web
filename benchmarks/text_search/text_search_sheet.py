@@ -7,8 +7,8 @@ from typing import Any
 
 import modal
 import numpy as np
-from alphauniverse.config import DATASET_REVISION
-from alphauniverse.dataset.dataset import encode
+from alphauniverse.data import data
+from alphauniverse.source import encode
 from alphauniverse.text_search.text_search import (
     embed_queries,
     query_directions,
@@ -17,7 +17,7 @@ from alphauniverse.text_search.text_search import (
 
 from benchmarks.common import git
 from benchmarks.text_search.build.pairs import photos
-from modal_app import CACHE_PATH, build_image, cache_volume
+from modal_app import CACHE_PATH, DATA_REVISION, build_image, cache_volume
 from server.projection.store import MEAN_POINTS_STORE, PROPERTIES_STORE
 
 app = modal.App("alphauniverse-text-search-sheet")
@@ -66,7 +66,7 @@ def pages(scores: dict[str, np.ndarray]) -> dict[str, dict[str, Any]]:
 
 
 def production_pages() -> dict[str, dict[str, Any]]:
-    stored = text_vectors()
+    stored = text_vectors(data().text_vectors)
     directions = query_directions(embed_queries(list(QUERIES)), stored.query_mean)
     return pages(dict(zip(QUERIES, (directions @ stored.vectors.T).numpy())))
 
@@ -189,16 +189,16 @@ show();
 @app.local_entrypoint()
 def main(out: str = "text_search_sheet.html", earlier: str = "") -> None:
     stored = json.loads(Path(earlier).read_text()) if earlier else {}
-    if stored.get("revision", DATASET_REVISION) != DATASET_REVISION:
+    if stored.get("revision", DATA_REVISION) != DATA_REVISION:
         raise ValueError(f"{earlier} is from dataset revision {stored['revision']}")
     versions, galaxies = stored.get("versions", {}), stored.get("galaxies", {})
     found = sheet.remote([int(galaxy) for galaxy in galaxies])
-    name = f"{git('describe', '--always', '--dirty')}, {DATASET_REVISION[:7]}, {datetime.now(UTC):%Y-%m-%d %H:%M}"
+    name = f"{git('describe', '--always', '--dirty')}, {DATA_REVISION[:7]}, {datetime.now(UTC):%Y-%m-%d %H:%M}"
     versions[name] = found["pages"]
     galaxies |= found["galaxies"]
     Path(out).with_suffix(".json").write_text(
         json.dumps(
-            {"revision": DATASET_REVISION, "versions": versions, "galaxies": galaxies}
+            {"revision": DATA_REVISION, "versions": versions, "galaxies": galaxies}
         )
     )
     Path(out).write_text(page(versions, {"map": found["map"], "galaxies": galaxies}))

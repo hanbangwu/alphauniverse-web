@@ -1,12 +1,14 @@
 import numpy as np
 import torch
 from alphauniverse.config import SEED
+from alphauniverse.data import data
 from alphauniverse.encoding.store import object_ids
-from alphauniverse.predictions.build.embeddings import BATCH, joint_embedding
+from alphauniverse.predictions.build.embeddings import BATCH
 from tqdm import tqdm
 from umap import UMAP
 
 from server.config import points
+from server.projection.build.library_products import joint_embedding
 from server.projection.build.whole_mode import contributions, whole_mode_totals
 from server.projection.store import MAP_POINTS_STORE
 
@@ -39,7 +41,7 @@ def placed(
 
 
 def generate_maps() -> None:
-    features = joint_embedding()
+    features = joint_embedding().embedding()
     placements = placed(nearest(len(features), NEIGHBORS), features)
     with MAP_POINTS_STORE.writer() as writer:
-        writer.write_table(points(object_ids(), placements))
+        writer.write_table(points(object_ids(data().tokens), placements))

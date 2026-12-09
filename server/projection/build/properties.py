@@ -9,16 +9,15 @@ from alphauniverse.config import (
     SPECTRUM_MODES,
     TOKEN_SURVEYS,
 )
-from alphauniverse.dataset.dataset import dataset, redshift
+from alphauniverse.data import data
 from alphauniverse.encoding.store import object_ids
-from alphauniverse.predictions import store as predictions
 from alphauniverse.predictions.build import aion_predictions
-from alphauniverse.predictions.build.embeddings import joint_embedding
 from alphauniverse.predictions.build.observations import (
     column_values,
     redshift_rows,
     taken,
 )
+from alphauniverse.source import redshift
 from sklearn.linear_model import RidgeCV
 from sklearn.metrics import root_mean_squared_error
 from sklearn.model_selection import KFold, cross_val_predict
@@ -29,6 +28,8 @@ from server.config import (
     PROPERTIES,
     SPECTRAL_PROPERTIES,
 )
+from server.dataset.dataset import source
+from server.projection.build.library_products import joint_embedding
 from server.projection.store import PROPERTIES_STORE
 
 ALPHAS = np.logspace(-3, 4, 15)
@@ -42,7 +43,7 @@ BATCH = 256
 
 
 def measured_redshifts(galaxies: np.ndarray) -> tuple[np.ndarray, list[str | None]]:
-    rows = redshift_rows(galaxies)
+    rows = redshift_rows(source(), galaxies)
     surveys = [redshift(row) for row in rows]
     values = [
         np.nan if survey is None else row[REDSHIFT_COLUMNS[survey][0]]
@@ -52,7 +53,7 @@ def measured_redshifts(galaxies: np.ndarray) -> tuple[np.ndarray, list[str | Non
 
 
 def spectra(survey: str, galaxies: np.ndarray) -> pa.StructArray:
-    return taken(dataset().data.column(TOKEN_SURVEYS[survey]), galaxies)
+    return taken(source().data.column(TOKEN_SURVEYS[survey]), galaxies)
 
 
 def valid_samples(cells: pa.StructArray, row: int) -> tuple[np.ndarray, ...]:
@@ -65,7 +66,7 @@ def valid_samples(cells: pa.StructArray, row: int) -> tuple[np.ndarray, ...]:
 
 
 def magnitudes(galaxies: np.ndarray, band: str) -> np.ndarray:
-    flux = column_values(f"FLUX_{band}{DATASET_LS_SUFFIX}", galaxies)
+    flux = column_values(source(), f"FLUX_{band}{DATASET_LS_SUFFIX}", galaxies)
     with np.errstate(divide="ignore", invalid="ignore"):
         return np.where(flux > 0, LS_ZERO_POINT - 2.5 * np.log10(flux), np.nan)
 
@@ -76,7 +77,7 @@ def colors(galaxies: np.ndarray) -> np.ndarray:
 
 def ls_properties(galaxies: np.ndarray) -> dict[str, np.ndarray]:
     radius, first, second = (
-        column_values(f"{name}{DATASET_LS_SUFFIX}", galaxies)
+        column_values(source(), f"{name}{DATASET_LS_SUFFIX}", galaxies)
         for name in ("SHAPE_R", "SHAPE_E1", "SHAPE_E2")
     )
     ellipticity = np.hypot(first, second)
@@ -158,8 +159,7 @@ def spread_quantiles(
 def predicted_redshifts() -> tuple[np.ndarray, np.ndarray]:
     values = aion_predictions.bin_values(REDSHIFT)[0]
     batches = [
-        rows.table_values(REDSHIFT)[:, 0]
-        for rows in predictions.PREDICTIONS_STORE.batches()
+        rows.table_values(REDSHIFT)[:, 0] for rows in data().predictions.batches()
     ]
     lower, median, upper = (
         np.concatenate([spread_quantiles(found, values, share) for found in batches])
@@ -179,7 +179,7 @@ def probed(features: np.ndarray, values: np.ndarray) -> tuple[np.ndarray, float]
 
 
 def generate_properties() -> None:
-    features = joint_embedding()
+    features = joint_embedding().embedding()
     galaxies = np.arange(len(features))
     redshifts, surveys = measured_redshifts(galaxies)
     predicted, width = predicted_redshifts()
@@ -203,5 +203,7 @@ def generate_properties() -> None:
         name: pa.array(values, mask=~np.isfinite(values))
         for name, values in columns.items()
     }
-    table = pa.table({"object_id": object_ids()} | arrays, schema=PROPERTIES)
+    table = pa.table(
+        {"object_id": object_ids(data().tokens)} | arrays, schema=PROPERTIES
+    )
     PROPERTIES_STORE.save(table)

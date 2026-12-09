@@ -10,13 +10,13 @@ import modal
 import numpy as np
 import torch
 from alphauniverse.config import (
-    DATASET_REVISION,
     MODES,
     SEED,
     VIEW_COMBINATIONS,
     device,
     galaxy_count,
 )
+from alphauniverse.data import data
 from alphauniverse.encoding.store import rows
 from alphauniverse.text_search.build.text_regression import FRAMES, generic_queries
 from alphauniverse.text_search.text_search import (
@@ -31,7 +31,7 @@ from sklearn.preprocessing import normalize
 from benchmarks.common import environment, git, memory
 from benchmarks.text_search.build import pairs as pairs_builder
 from benchmarks.text_search.build.pairs import PAIRS_STORE, TEXT_SURVEYS, TextModality
-from modal_app import CACHE_PATH, build_image, cache_volume
+from modal_app import CACHE_PATH, DATA_REVISION, build_image, cache_volume
 from server.projection.store import PROPERTIES_STORE
 
 app = modal.App("alphauniverse-text-search").include(pairs_builder.app)
@@ -290,7 +290,7 @@ def search_scorer(vectors: dict[str, np.ndarray]) -> Scorer:
 
 
 def families(views: dict) -> list[tuple[str, Scorer, str]]:
-    stored = text_vectors()
+    stored = text_vectors(data().text_vectors)
     parts = {name: modes for name, modes in MODE_SETS.items() if modes != MODES}
     vectors = set_vectors(stored.modes, parts) | {
         name: stored.vectors.numpy()
@@ -454,7 +454,7 @@ def pair_rows(
 
 def pairs(modality: TextModality) -> tuple[np.ndarray, torch.Tensor, torch.Tensor]:
     table = PAIRS_STORE.pairs(modality, ["object_id", "aion", "wemm"])
-    galaxy = rows(table.column("object_id"))
+    galaxy = rows(data().tokens, table.column("object_id"))
     aion, wemm = (
         torch.as_tensor(
             np.asarray(table.column(name).combine_chunks().flatten()).reshape(
@@ -492,7 +492,11 @@ def benchmark_text_search_quality(half: str) -> dict[str, Any]:
     ]
 
     generic = embedded(generic_queries())
-    queries = {"plain": query_directions(embedded(texts), text_vectors().query_mean)}
+    queries = {
+        "plain": query_directions(
+            embedded(texts), text_vectors(data().text_vectors).query_mean
+        )
+    }
     for (name, frame), block in zip(FRAMES.items(), np.split(generic, len(FRAMES))):
         framed = embedded([frame.format(text) for text in texts])
         queries[name] = query_directions(framed, torch.from_numpy(block.mean(axis=0)))
@@ -604,7 +608,7 @@ def main(half: str = HALVES[0]) -> None:
     pairs_builder.pairs.remote()
     report = {
         "commit": git("describe", "--always", "--dirty"),
-        "revision": DATASET_REVISION,
+        "revision": DATA_REVISION,
         "date": datetime.now(UTC).isoformat(timespec="seconds"),
         **benchmark_text_search_quality.remote(half),
     }

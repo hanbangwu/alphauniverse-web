@@ -6,13 +6,12 @@ from typing import Any, Protocol
 import modal
 import numpy as np
 import torch
-from alphauniverse import config
 from alphauniverse.config import (
-    DATASET_REVISION,
     SEARCH_RANK,
     SEED,
     galaxy_count,
 )
+from alphauniverse.data import hugging_face_root
 from alphauniverse.predictions.build import embeddings
 from sklearn.decomposition import PCA
 from sklearn.neighbors import NearestNeighbors
@@ -21,9 +20,10 @@ from umap import UMAP
 
 from benchmarks.common import environment, git, memory, standardized
 from benchmarks.projection.build import projection_quality
-from modal_app import CACHE_PATH, build_image, cache_volume
+from modal_app import CACHE_PATH, DATA_REVISION, build_image, cache_volume
 from server.config import ANYWHERE_GRAMS
 from server.projection.build import whole_mode
+from server.projection.build.library_products import joint_embedding
 from server.projection.build.maps import placed
 from server.projection.build.parametric_umap import scan
 from server.projection.store import MEAN_POINTS_STORE
@@ -50,7 +50,7 @@ class AionPredictionEmbeddings(Protocol):
 class AionPredictionEmbeddingFiles:
     def parts(self, name: str) -> dict[str, np.ndarray]:
         with np.load(
-            config.BUILD_DIR / f"aion_prediction_embedding_{name}.npz"
+            Path(CACHE_PATH, "artifacts", f"aion_prediction_embedding_{name}.npz")
         ) as stored:
             return dict(stored)
 
@@ -58,10 +58,13 @@ class AionPredictionEmbeddingFiles:
 AION_PREDICTION_EMBEDDINGS_STORE: AionPredictionEmbeddings = (
     AionPredictionEmbeddingFiles()
 )
-STORES = {
-    "token": embeddings.TOKEN_EMBEDDINGS_STORE,
-    "aion_prediction": AION_PREDICTION_EMBEDDINGS_STORE,
-}
+
+
+def stores() -> dict[str, AionPredictionEmbeddings]:
+    return {
+        "token": embeddings.TokenEmbeddingFiles(hugging_face_root()),
+        "aion_prediction": AION_PREDICTION_EMBEDDINGS_STORE,
+    }
 
 
 def principal(matrix: np.ndarray) -> np.ndarray:
@@ -71,7 +74,7 @@ def principal(matrix: np.ndarray) -> np.ndarray:
 def vectors(role: str) -> dict[str, dict[str, torch.Tensor]]:
     found = {}
     for name in ANYWHERE_GRAMS:
-        stored = STORES[role].parts(name)
+        stored = stores()[role].parts(name)
         found[name] = {
             part: torch.from_numpy(np.ascontiguousarray(stored[part][:, :SEARCH_RANK]))
             for part in ("queries", "galleries")
@@ -222,8 +225,8 @@ def maps(
     volumes={CACHE_PATH: cache_volume},
 )
 def measure() -> dict[str, Any]:
-    families = {role: vectors(role) for role in STORES}
-    token = embeddings.joint_embedding()
+    families = {role: vectors(role) for role in stores()}
+    token = joint_embedding().embedding()
     reduced = principal(token)
     joints = {
         "token": {"joint": torch.from_numpy(token)}
@@ -247,7 +250,7 @@ def measure() -> dict[str, Any]:
 def main() -> None:
     report = {
         "commit": git("describe", "--always", "--dirty"),
-        "revision": DATASET_REVISION,
+        "revision": DATA_REVISION,
         "date": datetime.now(UTC).isoformat(timespec="seconds"),
         **measure.remote(),
     }

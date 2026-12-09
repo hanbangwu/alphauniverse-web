@@ -12,6 +12,7 @@ import pyarrow.parquet as pq
 import pytest
 from aion.fourm.modality_info import MODALITY_INFO
 from aion.modalities import DESISpectrum, LegacySurveyImage
+from alphauniverse import data
 from alphauniverse.config import (
     AION_EMBEDDING_DIM,
     AION_MODALITIES,
@@ -39,20 +40,16 @@ from alphauniverse.config import (
     WIDTHS,
     store_schema,
 )
-from alphauniverse.dataset import dataset as dataset_module
-from alphauniverse.encoding import store as encoding_store
-from alphauniverse.predictions import store as predictions_store
-from alphauniverse.predictions.build import embeddings, grams
+from alphauniverse.data import Data
 from alphauniverse.search import store as search_store
-from alphauniverse.text_search import text_search
-from alphauniverse.text_search.build import text_regression, text_views
 from datasets import Dataset, Features, Sequence, Value
 from numpy.typing import ArrayLike
 from scipy.special import softmax
 
 from server.config import ANYWHERE_GRAMS, POINTS, PROBED, PROPERTIES, points
+from server.dataset import dataset as dataset_module
 from server.projection import store as projection_store
-from server.projection.build import parametric_umap, whole_mode
+from server.projection.build import library_products, parametric_umap, whole_mode
 
 Predicted = dict[str, np.ndarray]
 PACKAGES = ("alphauniverse", "server")
@@ -247,28 +244,6 @@ class FakeAionPredictions:
             self.values.setdefault(mode, []).append(values.astype(np.float32))
 
 
-class FakeGrams:
-    def __init__(self) -> None:
-        self.grams: dict[str, np.ndarray] = {}
-
-    def gram(self, name: str) -> np.ndarray:
-        return self.grams[name]
-
-    def save(self, name: str, gram: np.ndarray) -> None:
-        self.grams[name] = gram
-
-
-class FakeTokenEmbeddings:
-    def __init__(self) -> None:
-        self.saved: dict[str, dict[str, np.ndarray]] = {}
-
-    def parts(self, name: str) -> dict[str, np.ndarray]:
-        return self.saved[name]
-
-    def save(self, name: str, parts: dict[str, np.ndarray]) -> None:
-        self.saved[name] = parts
-
-
 class FakeJointEmbedding:
     def __init__(self) -> None:
         self.object_ids: pa.Array | None = None
@@ -279,34 +254,6 @@ class FakeJointEmbedding:
 
     def save(self, object_ids: pa.Array, embedding: np.ndarray) -> None:
         self.object_ids, self.saved = object_ids, embedding
-
-
-class FakeTextViews:
-    def __init__(self) -> None:
-        self.parts: dict[int | None, pa.Table] = {}
-
-    def exists(self, part: int | None) -> bool:
-        return part in self.parts
-
-    def views(self, part: int | None) -> pa.Table:
-        return self.parts[part]
-
-    def save(self, part: int | None, views: pa.Table) -> None:
-        self.parts[part] = views
-
-
-class FakeTextRegression:
-    def __init__(self) -> None:
-        self.saved: tuple[dict[str, np.ndarray], dict[str, np.ndarray]] = ({}, {})
-
-    def bases(self) -> dict[str, np.ndarray]:
-        return self.saved[0]
-
-    def weights(self) -> dict[str, np.ndarray]:
-        return self.saved[1]
-
-    def save(self, bases: dict[str, np.ndarray], weights: dict[str, np.ndarray]):
-        self.saved = bases, weights
 
 
 class FakeTextVectors:
@@ -419,11 +366,7 @@ class Fakes(NamedTuple):
     encoded: FakeCells
     predictions: FakePredictions
     aion_predictions: FakeAionPredictions
-    grams: FakeGrams
-    token_embeddings: FakeTokenEmbeddings
     joint_embedding: FakeJointEmbedding
-    text_views: FakeTextViews
-    text_regression: FakeTextRegression
     text_vectors: FakeTextVectors
     slot_index: FakeIndex
     whole_mode_index: FakeIndex
@@ -436,28 +379,28 @@ class Fakes(NamedTuple):
     dataset: FakeDataset
 
 
-def stores() -> Fakes:
-    return Fakes(
-        tokens=encoding_store.TOKENS_STORE,
-        encoded=encoding_store.ENCODED_STORE,
-        predictions=predictions_store.PREDICTIONS_STORE,
-        aion_predictions=predictions_store.AION_PREDICTIONS_STORE,
-        grams=grams.GRAMS_STORE,
-        token_embeddings=embeddings.TOKEN_EMBEDDINGS_STORE,
-        joint_embedding=embeddings.JOINT_EMBEDDING_STORE,
-        text_views=text_views.TEXT_VIEWS_STORE,
-        text_regression=text_regression.TEXT_REGRESSION_STORE,
-        text_vectors=text_search.TEXT_VECTORS_STORE,
-        slot_index=search_store.SLOT_INDEX_STORE,
-        whole_mode_index=search_store.WHOLE_MODE_INDEX_STORE,
-        token_search=whole_mode.TOKEN_SEARCH_STORE,
-        mean_points=projection_store.MEAN_POINTS_STORE,
-        full_points=projection_store.FULL_POINTS_STORE,
-        map_points=projection_store.MAP_POINTS_STORE,
-        properties=projection_store.PROPERTIES_STORE,
-        umap_weights=parametric_umap.UMAP_WEIGHTS_STORE,
-        dataset=dataset_module.dataset,
+def replacements(found: Fakes) -> dict[int, Any]:
+    """Each real store, or function returning one, by ``id``, and what replaces it."""
+    runtime = Data(
+        found.tokens,
+        found.predictions,
+        found.aion_predictions,
+        found.text_vectors,
+        found.slot_index,
+        found.whole_mode_index,
     )
+    return {
+        id(data.data): lambda: runtime,
+        id(library_products.encoded): lambda: found.encoded,
+        id(library_products.joint_embedding): lambda: found.joint_embedding,
+        id(dataset_module.source): found.dataset,
+        id(whole_mode.TOKEN_SEARCH_STORE): found.token_search,
+        id(projection_store.MEAN_POINTS_STORE): found.mean_points,
+        id(projection_store.FULL_POINTS_STORE): found.full_points,
+        id(projection_store.MAP_POINTS_STORE): found.map_points,
+        id(projection_store.PROPERTIES_STORE): found.properties,
+        id(parametric_umap.UMAP_WEIGHTS_STORE): found.umap_weights,
+    }
 
 
 def fakes() -> Fakes:
@@ -466,11 +409,7 @@ def fakes() -> Fakes:
         FakeCells("encoded"),
         FakePredictions(),
         FakeAionPredictions(),
-        FakeGrams(),
-        FakeTokenEmbeddings(),
         FakeJointEmbedding(),
-        FakeTextViews(),
-        FakeTextRegression(),
         FakeTextVectors(),
         FakeIndex(search_store.SLOT_MENU),
         FakeIndex(search_store.WHOLE_MODE_MENU),
@@ -486,15 +425,15 @@ def fakes() -> Fakes:
 
 @contextmanager
 def using(found: Fakes) -> Iterator[Fakes]:
-    """Replace every binding of each stored product's file implementation with a fake."""
-    replacements = {id(real): fake for real, fake in zip(stores(), found, strict=True)}
+    """Replace every binding of each stored product, or the function returning it, with its fake."""
+    replaced = replacements(found)
     with pytest.MonkeyPatch.context() as patch:
         for name, module in list(sys.modules.items()):
             if name.partition(".")[0] not in PACKAGES:
                 continue
             for attribute, value in list(vars(module).items()):
-                if id(value) in replacements:
-                    patch.setattr(module, attribute, replacements[id(value)])
+                if id(value) in replaced:
+                    patch.setattr(module, attribute, replaced[id(value)])
         forget()
         try:
             yield found
@@ -518,7 +457,7 @@ def identifiers(count: int) -> list[str]:
     return [f"galaxy-{galaxy}" for galaxy in range(count)]
 
 
-def write_cells(rng: np.random.Generator, count: int) -> None:
+def write_cells(found: Fakes, rng: np.random.Generator, count: int) -> None:
     centers = rng.standard_normal((CLUSTERS, AION_EMBEDDING_DIM)).astype(np.float32)
     centers /= np.linalg.norm(centers, axis=1, keepdims=True)
     tokens, encoded = [], []
@@ -536,8 +475,8 @@ def write_cells(rng: np.random.Generator, count: int) -> None:
         tokens.append(token_row)
         encoded.append(encoded_row)
     for store, rows in (
-        (encoding_store.TOKENS_STORE, tokens),
-        (encoding_store.ENCODED_STORE, encoded),
+        (found.tokens, tokens),
+        (found.encoded, encoded),
     ):
         with store.writer() as writer:
             writer.write(rows)
@@ -585,7 +524,9 @@ def spectrum_record(rng: np.random.Generator, survey: str) -> Predicted:
     }
 
 
-def write_stored_predictions(rng: np.random.Generator, count: int) -> None:
+def write_stored_predictions(
+    store: FakePredictions, rng: np.random.Generator, count: int
+) -> None:
     orthogonal, _ = np.linalg.qr(
         np.hstack(
             (
@@ -594,7 +535,7 @@ def write_stored_predictions(rng: np.random.Generator, count: int) -> None:
             )
         )
     )
-    predictions_store.PREDICTIONS_STORE.save_basis(
+    store.save_basis(
         {
             survey: (
                 np.full(SPECTRUM_VOCABULARY, 1 / SPECTRUM_VOCABULARY),
@@ -616,12 +557,14 @@ def write_stored_predictions(rng: np.random.Generator, count: int) -> None:
         | spectrum_record(rng, "sdss")
         for name in identifiers(count)
     ]
-    with predictions_store.PREDICTIONS_STORE.writer() as writer:
+    with store.writer() as writer:
         for chunk in batched(records, BATCH):
             writer.write(list(chunk))
 
 
-def write_aion_predictions(rng: np.random.Generator, count: int) -> Predicted:
+def write_aion_predictions(
+    store: FakeAionPredictions, rng: np.random.Generator, count: int
+) -> Predicted:
     size = MODALITY_INFO["tok_image"]["input_size"]
     rows, columns = np.indices((size, size))
     radius = np.hypot(rows - (size - 1) / 2, columns - (size - 1) / 2)
@@ -644,7 +587,7 @@ def write_aion_predictions(rng: np.random.Generator, count: int) -> Predicted:
         )
     for mode, (_, width, _) in TABLE_MODES.items():
         made[mode] = rng.lognormal(size=(count, width))
-    with predictions_store.AION_PREDICTIONS_STORE.writer() as writer:
+    with store.writer() as writer:
         writer.write(pa.array(identifiers(count)), made)
     return made
 
@@ -655,7 +598,9 @@ def observed_cells(survey: str, count: int, cell: Callable[[int], dict]) -> list
     ]
 
 
-def write_dataset(rng: np.random.Generator, count: int, made: Predicted) -> None:
+def write_dataset(
+    store: FakeDataset, rng: np.random.Generator, count: int, made: Predicted
+) -> None:
     spectrum_feature = {
         "lambda": Sequence(Value("float32")),
         "flux": Sequence(Value("float32")),
@@ -717,7 +662,7 @@ def write_dataset(rng: np.random.Generator, count: int, made: Predicted) -> None
                 found if covered(survey, galaxy) else None
                 for galaxy, found in enumerate(values)
             ]
-    dataset_module.dataset.rows = Dataset.from_dict(
+    store.rows = Dataset.from_dict(
         columns,
         features=Features(
             {
@@ -772,8 +717,9 @@ def write_index(
     index.save_master_menu(arrays)
 
 
-def write_text_vectors(rng: np.random.Generator, count: int) -> None:
-    store = text_search.TEXT_VECTORS_STORE
+def write_text_vectors(
+    store: FakeTextVectors, rng: np.random.Generator, count: int
+) -> None:
     store.save_vectors(
         pa.array(identifiers(count)),
         rng.standard_normal((count, len(MODES), WEMM_DIM), np.float32) / 64,
@@ -781,8 +727,10 @@ def write_text_vectors(rng: np.random.Generator, count: int) -> None:
     store.save_query_mean(rng.standard_normal(WEMM_DIM, np.float32))
 
 
-def write_token_search(rng: np.random.Generator, count: int) -> None:
-    whole_mode.TOKEN_SEARCH_STORE.saved = {
+def write_token_search(
+    store: FakeTokenSearch, rng: np.random.Generator, count: int
+) -> None:
+    store.saved = {
         name: {
             "queries": rng.standard_normal((count, SEARCH_RANK), np.float32),
             "galleries": rng.standard_normal((count, SEARCH_RANK), np.float32),
@@ -792,13 +740,10 @@ def write_token_search(rng: np.random.Generator, count: int) -> None:
     }
 
 
-def write_projections(rng: np.random.Generator, count: int) -> None:
+def write_projections(found: Fakes, rng: np.random.Generator, count: int) -> None:
     ids = pa.array(identifiers(count))
     anchors = np.stack(
-        [
-            np.asarray(cell, np.float32)
-            for cell in encoding_store.ENCODED_STORE.cells("ls").to_pylist()
-        ]
+        [np.asarray(cell, np.float32) for cell in found.encoded.cells("ls").to_pylist()]
     )
     basis = rng.standard_normal((AION_EMBEDDING_DIM, 2)).astype(np.float32)
 
@@ -806,14 +751,12 @@ def write_projections(rng: np.random.Generator, count: int) -> None:
         return rows / np.linalg.norm(rows, axis=-1, keepdims=True) @ basis
 
     written = {
-        projection_store.MEAN_POINTS_STORE: points(
-            ids, projected(anchors.mean(axis=1))
-        ),
-        projection_store.FULL_POINTS_STORE: points(
+        found.mean_points: points(ids, projected(anchors.mean(axis=1))),
+        found.full_points: points(
             ids.take(np.repeat(np.arange(count), anchors.shape[1])),
             projected(anchors.reshape(-1, AION_EMBEDDING_DIM)),
         ),
-        projection_store.MAP_POINTS_STORE: points(
+        found.map_points: points(
             ids, rng.standard_normal((count, 2)).astype(np.float32)
         ),
     }
@@ -824,7 +767,7 @@ def write_projections(rng: np.random.Generator, count: int) -> None:
     measured[f"{REDSHIFT}_measured"] = np.array(
         [covered(REDSHIFT, galaxy) for galaxy in range(count)]
     )
-    projection_store.PROPERTIES_STORE.save(
+    found.properties.save(
         pa.table(
             {"object_id": ids}
             | {
@@ -839,16 +782,16 @@ def write_projections(rng: np.random.Generator, count: int) -> None:
     )
 
 
-def populate(count: int) -> None:
-    """Write ``count`` galaxies of random products into the stores in use."""
+def populate(found: Fakes, count: int) -> None:
+    """Write ``count`` galaxies of random products into ``found``."""
     rng = np.random.default_rng(SEED)
-    write_cells(rng, count)
-    write_stored_predictions(rng, count)
-    made = write_aion_predictions(rng, count)
-    write_dataset(rng, count, made)
-    write_index(search_store.SLOT_INDEX_STORE, rng, count, slotted=True)
-    write_index(search_store.WHOLE_MODE_INDEX_STORE, rng, count, slotted=False)
-    write_text_vectors(rng, count)
-    write_token_search(rng, count)
-    write_projections(rng, count)
+    write_cells(found, rng, count)
+    write_stored_predictions(found.predictions, rng, count)
+    made = write_aion_predictions(found.aion_predictions, rng, count)
+    write_dataset(found.dataset, rng, count, made)
+    write_index(found.slot_index, rng, count, slotted=True)
+    write_index(found.whole_mode_index, rng, count, slotted=False)
+    write_text_vectors(found.text_vectors, rng, count)
+    write_token_search(found.token_search, rng, count)
+    write_projections(found, rng, count)
     forget()

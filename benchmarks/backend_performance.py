@@ -11,8 +11,8 @@ import modal
 import numpy as np
 import pyarrow.compute as pc
 from aion.modalities import LegacySurveyImage
-from alphauniverse.config import DATASET_REVISION, MODES, galaxy_count
-from alphauniverse.encoding.store import TOKENS_STORE
+from alphauniverse.config import MODES, galaxy_count
+from alphauniverse.data import data
 
 from benchmarks.common import (
     IMAGE_TOKENS,
@@ -22,7 +22,14 @@ from benchmarks.common import (
     server,
     summary,
 )
-from modal_app import CACHE_PATH, app, cache_volume, fastapi_app, serving_image
+from modal_app import (
+    CACHE_PATH,
+    DATA_REVISION,
+    app,
+    cache_volume,
+    fastapi_app,
+    serving_image,
+)
 from server.config import SPECTRUM_SURVEY
 
 image = serving_image.add_local_python_source("modal_app")
@@ -64,7 +71,7 @@ def benchmark_backend_performance(url: str, runs: int) -> dict[str, Any]:
 
         cold = {"login": round(elapsed(lambda: get("/login")), 3)}
         galaxies = galaxy_count()
-        holders = np.flatnonzero(pc.is_valid(TOKENS_STORE.cells(SPECTRUM_SURVEY)))
+        holders = np.flatnonzero(pc.is_valid(data().tokens.cells(SPECTRUM_SURVEY)))
 
         def galaxy() -> int:
             return int(rng.integers(galaxies))
@@ -102,7 +109,7 @@ def benchmark_backend_performance(url: str, runs: int) -> dict[str, Any]:
 def main(runs: int = 30) -> None:
     report = {
         "commit": git("describe", "--always"),
-        "revision": DATASET_REVISION,
+        "revision": DATA_REVISION,
         "date": datetime.now(UTC).isoformat(timespec="seconds"),
         "server": server(),
         "requests": benchmark_backend_performance.remote(

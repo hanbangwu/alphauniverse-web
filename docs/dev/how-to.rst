@@ -6,20 +6,20 @@ Every command runs from the repository root and needs `uv <https://docs.astral.s
 Run the site locally
 --------------------
 
-Download the library's products into ``artifacts`` (the library's documentation describes how they are built), add the server's, then serve the API from them and the web app, which reaches ``http://127.0.0.1:8000`` through Vite's ``/api`` proxy:
+Name the Hugging Face repositories of the library's products (the library's documentation describes how they are built) and of the dataset they were built from, as ``modal_app.py`` does, add the server's products, then serve the API and the web app, which reaches ``http://127.0.0.1:8000`` through Vite's ``/api`` proxy:
 
 .. code-block:: sh
 
-   uv run hf download hanbangwu/alphauniverse --repo-type dataset --local-dir artifacts
+   export ALPHAUNIVERSE_DATA=hanbangwu/alphauniverse ALPHAUNIVERSE_DATA_REVISION=246db880706381e3123eb6364fa103f14f59c99e ALPHAUNIVERSE_SOURCE_REPO=hanbangwu/alphauniverse-cosmos
    ACCESS_PASSWORD=local uv run fastapi dev server/main.py
    cd web && bun install && bun run dev
 
-Enter the same password at ``/login``. The server's products (``properties`` and the points) are not on Hugging Face; the server reads them from ``/cache``, so copy them there from the volume. The API reads the Hugging Face dataset (24.33 GB at the pinned revision). The first text search downloads WeMM-Embedding.
+Enter the same password at ``/login``. The server's products (``properties`` and the points) are not on Hugging Face; the server reads them from ``/cache``, so copy them there from the volume. The API reads the library's products over HTTP and downloads the dataset (24.33 GB at revision ``e250e43``). The first text search downloads WeMM-Embedding.
 
 Build the server's artifacts
 ----------------------------
 
-The server's artifacts are built on Modal, from the library's artifacts at ``/cache/artifacts``, into ``/cache``; see :doc:`reference` for what each writes:
+The server's artifacts are built on Modal, from the library's artifacts on Hugging Face at ``DATA_REVISION``, into ``/cache``; see :doc:`reference` for what each writes:
 
 .. code-block:: sh
 

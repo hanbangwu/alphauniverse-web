@@ -35,7 +35,7 @@ def test_fitted_amplitude_weights_unmasked_samples_by_inverse_variance(
             }
         ),
     )
-    monkeypatch.setattr(dataset_module, "dataset", lambda: rows)
+    monkeypatch.setattr(dataset_module, "source", lambda: rows)
 
     np.testing.assert_allclose(fitted(shape, 0, "desi"), 3 * shape, rtol=1e-6)
 
@@ -52,7 +52,7 @@ def test_table_keeps_numeric_catalog_columns(
             TABLE_VALUE_COLUMNS[1]: [None, 3.0],
         }
     )
-    monkeypatch.setattr(dataset_module, "dataset", lambda: rows)
+    monkeypatch.setattr(dataset_module, "source", lambda: rows)
     table_columns.cache_clear()
 
     assert table(1) == {TABLE_VALUE_COLUMNS[0]: None, TABLE_VALUE_COLUMNS[1]: 3.0}
@@ -81,7 +81,7 @@ def stored(monkeypatch: pytest.MonkeyPatch) -> None:
             }
         ),
     )
-    monkeypatch.setattr(dataset_module, "dataset", lambda: rows)
+    monkeypatch.setattr(dataset_module, "source", lambda: rows)
 
 
 def test_unmatched_survey_has_no_spectrum(stored: None) -> None:

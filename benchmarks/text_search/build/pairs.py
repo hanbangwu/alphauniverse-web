@@ -10,7 +10,6 @@ import PIL.Image
 import pyarrow as pa
 import pyarrow.parquet as pq
 from aion.modalities import DESISpectrum
-from alphauniverse import config
 from alphauniverse.config import (
     AION_EMBEDDING_DIM,
     AION_SPECTRUM_ORIGIN,
@@ -18,14 +17,16 @@ from alphauniverse.config import (
     TOKEN_SURVEYS,
     WEMM_DIM,
 )
-from alphauniverse.dataset.dataset import dataset, image, samples
-from alphauniverse.encoding.store import ENCODED_STORE, object_ids
+from alphauniverse.data import data
+from alphauniverse.encoding.store import object_ids
+from alphauniverse.source import image, samples
 from alphauniverse.text_search.text_search import BATCH, text_model
 from tqdm import tqdm
 
 from modal_app import CACHE_PATH, build_image, cache_volume
 from server.config import AION_SPECTRUM_TOKEN_WIDTH, SPECTRUM_SURVEY
-from server.dataset.dataset import smoothed
+from server.dataset.dataset import smoothed, source
+from server.projection.build.library_products import encoded
 
 app = modal.App("alphauniverse-pairs")
 CHUNK = 128
@@ -57,7 +58,7 @@ class Pairs(Protocol):
 
 class PairFiles:
     def path(self, modality: TextModality) -> Path:
-        return config.BUILD_DIR / f"pairs_{modality}.parquet"
+        return Path(CACHE_PATH, "artifacts", f"pairs_{modality}.parquet")
 
     def exists(self, modality: TextModality) -> bool:
         return self.path(modality).exists()
@@ -91,11 +92,11 @@ def spectrum_plot(spectrum: dict[str, np.ndarray]) -> PIL.Image.Image:
 
 def photos(galaxy: np.ndarray) -> Iterator[list[PIL.Image.Image]]:
     for batch in batched(galaxy.tolist(), BATCH):
-        yield [PIL.Image.open(BytesIO(image(index, "ls"))) for index in batch]
+        yield [PIL.Image.open(BytesIO(image(source(), index, "ls"))) for index in batch]
 
 
 def plots(galaxy: np.ndarray) -> Iterator[list[PIL.Image.Image]]:
-    cells = dataset().data.column(TOKEN_SURVEYS[SPECTRUM_SURVEY])
+    cells = source().data.column(TOKEN_SURVEYS[SPECTRUM_SURVEY])
     for batch in batched(galaxy.tolist(), BATCH):
         yield [spectrum_plot(samples(cells[index])) for index in batch]
 
@@ -104,10 +105,10 @@ DOCUMENTS = {"image": photos, "spectrum": plots}
 
 
 def mean_embeddings(survey: str) -> tuple[np.ndarray, np.ndarray]:
-    count = len(dataset())
+    count = len(source())
     means = np.zeros((count, AION_EMBEDDING_DIM), dtype=np.float32)
     held = np.zeros(count, dtype=bool)
-    column = ENCODED_STORE.cells(survey).combine_chunks()
+    column = encoded().cells(survey).combine_chunks()
     for start in tqdm(range(0, len(column), CHUNK), desc=survey):
         stored = column.slice(start, CHUNK)
         valid = stored.is_valid()
@@ -138,7 +139,7 @@ def generate_pairs() -> None:
             modality,
             pa.table(
                 {
-                    "object_id": object_ids().take(galaxy),
+                    "object_id": object_ids(data().tokens).take(galaxy),
                     "aion": pa.FixedSizeListArray.from_arrays(
                         aion.ravel(), AION_EMBEDDING_DIM
                     ),

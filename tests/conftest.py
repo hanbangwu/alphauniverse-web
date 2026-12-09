@@ -9,14 +9,10 @@ from tests.products import GALAXIES, Fakes, fakes, populate, using
 
 
 @pytest.fixture(scope="session")
-def products(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Fakes]:
-    from alphauniverse import config
-
+def products() -> Iterator[Fakes]:
     importlib.import_module("server.main")
-    directory = tmp_path_factory.mktemp("products")
-    with pytest.MonkeyPatch.context() as patch, using(fakes()) as found:
-        patch.setattr(config, "BUILD_DIR", directory)
-        populate(GALAXIES)
+    with using(fakes()) as found:
+        populate(found, GALAXIES)
         yield found
 
 

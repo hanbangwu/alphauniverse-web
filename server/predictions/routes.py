@@ -14,13 +14,14 @@ from alphauniverse.config import (
     ImageSurvey,
     SpectrumSurvey,
 )
-from alphauniverse.dataset.dataset import predicted_image, redshift
+from alphauniverse.data import data
 from alphauniverse.predictions.store import (
     dense_image_tokens,
     distributions,
+    fitted_basis,
     spectrum_token_coefficients,
 )
-from alphauniverse.predictions.store import row as prediction_row
+from alphauniverse.source import predicted_image, redshift
 from fastapi import APIRouter
 from fastapi.responses import Response
 from pydantic import BaseModel
@@ -144,7 +145,7 @@ def get_image_aion_prediction(galaxy: str, row: Row, survey: ImageSurvey) -> Res
     responses={200: {"content": BINARY_OCTET}},
 )
 def get_image_aion_prediction_false_color(row: Row, survey: ImageSurvey) -> Response:
-    dense = dense_image_tokens(prediction_row(row), survey, slice(None))[0]
+    dense = dense_image_tokens(data().predictions.take([row]), survey, slice(None))[0]
     return Response(
         false_colors(dense @ image_lattice()).tobytes(),
         media_type="application/octet-stream",
@@ -179,9 +180,11 @@ def get_spectrum_aion_prediction_false_color(
     row: Row, survey: SpectrumSurvey
 ) -> Response:
     coefficients = spectrum_token_coefficients(
-        prediction_row(row), survey, slice(None)
+        data().predictions.take([row]), survey, slice(None)
     )[0]
-    dense = distributions(f"{survey}_spectrum", coefficients)
+    dense = distributions(
+        f"{survey}_spectrum", coefficients, fitted_basis(data().predictions)
+    )
     return Response(
         false_colors(dense @ spectrum_lattice()).tobytes(),
         media_type="application/octet-stream",
