@@ -24,16 +24,16 @@ from alphauniverse.config import (
     KEPT,
     LS_BANDS,
     LS_TABLE_COLUMNS,
-    MODES,
+    MODALITY_MODES,
     REDSHIFT,
     REDSHIFT_COLUMNS,
-    SEARCH_RANK,
     SEED,
     SPECTRUM_MODES,
     SPECTRUM_TOKEN_RANK,
     STORE_COLUMNS,
     TABLE_MODES,
     TABLE_VALUE_COLUMNS,
+    TEXT_MENUS,
     TOKEN_SURVEYS,
     TOP_CODES,
     WEMM_DIM,
@@ -46,10 +46,10 @@ from datasets import Dataset, Features, Sequence, Value
 from numpy.typing import ArrayLike
 from scipy.special import softmax
 
-from server.config import ANYWHERE_GRAMS, POINTS, PROBED, PROPERTIES, points
+from server.config import GRAM_NAMES, POINTS, PROBED, PROPERTIES, SEARCH_RANK, points
 from server.dataset import dataset as dataset_module
 from server.projection import store as projection_store
-from server.projection.build import library_products, parametric_umap, whole_mode
+from server.projection.artifacts import library_products, parametric_umap, whole_mode
 
 Predicted = dict[str, np.ndarray]
 PACKAGES = ("alphauniverse", "server")
@@ -244,37 +244,6 @@ class FakeAionPredictions:
             self.values.setdefault(mode, []).append(values.astype(np.float32))
 
 
-class FakeJointEmbedding:
-    def __init__(self) -> None:
-        self.object_ids: pa.Array | None = None
-        self.saved: np.ndarray | None = None
-
-    def embedding(self) -> np.ndarray:
-        return self.saved
-
-    def save(self, object_ids: pa.Array, embedding: np.ndarray) -> None:
-        self.object_ids, self.saved = object_ids, embedding
-
-
-class FakeTextVectors:
-    def __init__(self) -> None:
-        self.object_ids: pa.Array | None = None
-        self.saved: np.ndarray | None = None
-        self.mean: np.ndarray | None = None
-
-    def vectors(self) -> np.ndarray:
-        return self.saved
-
-    def query_mean(self) -> np.ndarray:
-        return self.mean
-
-    def save_vectors(self, object_ids: pa.Array, vectors: np.ndarray) -> None:
-        self.object_ids, self.saved = object_ids, vectors
-
-    def save_query_mean(self, mean: np.ndarray) -> None:
-        self.mean = mean
-
-
 class FakeIndex:
     def __init__(self, schema: pa.Schema) -> None:
         self.schema = schema
@@ -307,6 +276,11 @@ class FakeTokenSearch:
 
     def parts(self, name: str) -> dict[str, np.ndarray]:
         return self.saved[name]
+
+    def save(
+        self, name: str, object_ids: pa.Array, parts: dict[str, np.ndarray]
+    ) -> None:
+        self.saved[name] = parts
 
 
 class FakeParquet:
@@ -366,10 +340,9 @@ class Fakes(NamedTuple):
     encoded: FakeCells
     predictions: FakePredictions
     aion_predictions: FakeAionPredictions
-    joint_embedding: FakeJointEmbedding
-    text_vectors: FakeTextVectors
     slot_index: FakeIndex
     whole_mode_index: FakeIndex
+    text_index: FakeIndex
     token_search: FakeTokenSearch
     mean_points: FakeParquet
     full_points: FakeParquet
@@ -385,14 +358,13 @@ def replacements(found: Fakes) -> dict[int, Any]:
         found.tokens,
         found.predictions,
         found.aion_predictions,
-        found.text_vectors,
         found.slot_index,
         found.whole_mode_index,
+        found.text_index,
     )
     return {
         id(data.data): lambda: runtime,
         id(library_products.encoded): lambda: found.encoded,
-        id(library_products.joint_embedding): lambda: found.joint_embedding,
         id(dataset_module.source): found.dataset,
         id(whole_mode.TOKEN_SEARCH_STORE): found.token_search,
         id(projection_store.MEAN_POINTS_STORE): found.mean_points,
@@ -409,10 +381,9 @@ def fakes() -> Fakes:
         FakeCells("encoded"),
         FakePredictions(),
         FakeAionPredictions(),
-        FakeJointEmbedding(),
-        FakeTextVectors(),
         FakeIndex(search_store.SLOT_MENU),
         FakeIndex(search_store.WHOLE_MODE_MENU),
+        FakeIndex(search_store.TEXT_MENU),
         FakeTokenSearch(),
         FakeParquet(POINTS),
         FakeParquet(POINTS),
@@ -717,14 +688,28 @@ def write_index(
     index.save_master_menu(arrays)
 
 
-def write_text_vectors(
-    store: FakeTextVectors, rng: np.random.Generator, count: int
-) -> None:
-    store.save_vectors(
-        pa.array(identifiers(count)),
-        rng.standard_normal((count, len(MODES), WEMM_DIM), np.float32) / 64,
+def write_text_index(index: FakeIndex, rng: np.random.Generator, count: int) -> None:
+    index.save_master_menu(
+        {
+            f"{TEXT_MENUS}_centroids": rng.standard_normal((1, WEMM_DIM)).astype(
+                np.float16
+            ),
+            "query_mean": rng.standard_normal(WEMM_DIM, np.float32),
+        }
     )
-    store.save_query_mean(rng.standard_normal(WEMM_DIM, np.float32))
+    galaxies = np.repeat(np.arange(count), len(MODALITY_MODES))
+    index.save_menus(
+        TEXT_MENUS,
+        [
+            {
+                "galaxy": galaxies,
+                "modality": np.tile(np.arange(len(MODALITY_MODES)), count),
+                "vector": rng.standard_normal((len(galaxies), WEMM_DIM)).astype(
+                    np.float16
+                ),
+            }
+        ],
+    )
 
 
 def write_token_search(
@@ -736,7 +721,7 @@ def write_token_search(
             "galleries": rng.standard_normal((count, SEARCH_RANK), np.float32),
             "offsets": rng.standard_normal(count, np.float32),
         }
-        for name in ANYWHERE_GRAMS
+        for name in GRAM_NAMES
     }
 
 
@@ -791,7 +776,7 @@ def populate(found: Fakes, count: int) -> None:
     write_dataset(found.dataset, rng, count, made)
     write_index(found.slot_index, rng, count, slotted=True)
     write_index(found.whole_mode_index, rng, count, slotted=False)
-    write_text_vectors(found.text_vectors, rng, count)
+    write_text_index(found.text_index, rng, count)
     write_token_search(found.token_search, rng, count)
     write_projections(found, rng, count)
     forget()

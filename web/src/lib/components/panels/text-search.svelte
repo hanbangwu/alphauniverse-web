@@ -28,13 +28,11 @@
     })
   )
 
-  function leading(contributions: [ModeName, number][]): string {
-    const lead = contributions.reduce((total, [, value]) => total + value, 0)
-    return contributions
-      .filter(([, value]) => lead > 0 && value >= 0.1 * lead)
-      .toSorted(([, first], [, second]) => second - first)
-      .map(([name, value]) => `${MODES[name]} ${Math.round((100 * value) / lead)}%`)
-      .join(', ')
+  function best(scores: [ModeName, number | null][]): string {
+    const [name] = scores.reduce((top, entry) =>
+      (entry[1] ?? -Infinity) > (top[1] ?? -Infinity) ? entry : top
+    )
+    return MODES[name]
   }
 </script>
 
@@ -71,8 +69,8 @@
   {#if results.isError}
     <p role="alert" class="text-sm text-destructive">{results.error.message}</p>
   {:else if results.data}
-    {@const { galaxies, scores, contributions } = results.data}
-    {@const named = Object.entries(contributions) as [ModeName, number[]][]}
+    {@const { galaxies, scores, modality_scores } = results.data}
+    {@const named = Object.entries(modality_scores) as [ModeName, (number | null)[]][]}
     <ol
       class={['flex flex-col gap-1 transition-opacity', results.isPlaceholderData && 'opacity-50']}
     >
@@ -90,7 +88,7 @@
             <div class="flex flex-col gap-1">
               <span class="text-sm font-medium"><GalaxyName {galaxy} /></span>
               <span class="text-xs text-muted-foreground tabular-nums">
-                cosine {scores[index].toFixed(3)} &bull; {leading(
+                score {scores[index].toFixed(3)} &bull; best in {best(
                   named.map(([name, values]) => [name, values[index]])
                 )}
               </span>

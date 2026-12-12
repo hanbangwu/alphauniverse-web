@@ -1700,10 +1700,17 @@
             "type": "array",
             "title": "Scores"
           },
-          "contributions": {
+          "modality_scores": {
             "additionalProperties": {
               "items": {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "type": "array"
             },
@@ -1719,14 +1726,14 @@
               ]
             },
             "type": "object",
-            "title": "Contributions"
+            "title": "Modality Scores"
           }
         },
         "type": "object",
         "required": [
           "galaxies",
           "scores",
-          "contributions"
+          "modality_scores"
         ],
         "title": "TextMatches"
       },

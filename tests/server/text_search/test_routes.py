@@ -32,10 +32,10 @@ def test_text_search_download_is_ecsv_with_each_match_and_its_query(
     assert table.meta["augmented_query"] == QUERY_PREFIX.format("a galaxy")
 
 
-def test_text_search_returns_each_match_with_its_contribution_from_every_mode(
+def test_text_search_returns_each_match_with_its_score_in_every_mode(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Text search returns distinct matches with each mode's contribution to their scores."""
+    """Text search returns distinct matches with each mode's score."""
     query = np.random.default_rng(0).standard_normal(WEMM_DIM).astype(np.float32)
     monkeypatch.setitem(
         client.app.dependency_overrides, query_embedder, lambda: lambda _: query
@@ -47,5 +47,5 @@ def test_text_search_returns_each_match_with_its_contribution_from_every_mode(
     found = response.json()
     assert len(found["galaxies"]) == len(set(found["galaxies"])) == 3
     assert len(found["scores"]) == 3
-    assert set(found["contributions"]) == set(MODES)
-    assert all(len(values) == 3 for values in found["contributions"].values())
+    assert set(found["modality_scores"]) == set(MODES)
+    assert all(len(values) == 3 for values in found["modality_scores"].values())

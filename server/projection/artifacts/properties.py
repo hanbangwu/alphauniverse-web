@@ -11,8 +11,8 @@ from alphauniverse.config import (
 )
 from alphauniverse.data import data
 from alphauniverse.encoding.store import object_ids
-from alphauniverse.predictions.build import aion_predictions
-from alphauniverse.predictions.build.observations import (
+from alphauniverse.predictions.artifacts import aion_predictions
+from alphauniverse.predictions.artifacts.observations import (
     column_values,
     redshift_rows,
     taken,
@@ -29,7 +29,7 @@ from server.config import (
     SPECTRAL_PROPERTIES,
 )
 from server.dataset.dataset import source
-from server.projection.build.library_products import joint_embedding
+from server.projection.artifacts.whole_mode import joint_embedding
 from server.projection.store import PROPERTIES_STORE
 
 ALPHAS = np.logspace(-3, 4, 15)
@@ -179,7 +179,7 @@ def probed(features: np.ndarray, values: np.ndarray) -> tuple[np.ndarray, float]
 
 
 def generate_properties() -> None:
-    features = joint_embedding().embedding()
+    features = joint_embedding()
     galaxies = np.arange(len(features))
     redshifts, surveys = measured_redshifts(galaxies)
     predicted, width = predicted_redshifts()

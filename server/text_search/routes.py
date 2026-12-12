@@ -19,7 +19,7 @@ router = APIRouter(tags=["text search"], route_class=RevalidatedRoute)
 class TextMatches(BaseModel):
     galaxies: list[str]
     scores: list[float]
-    contributions: dict[ModeName, list[float]]
+    modality_scores: dict[ModeName, list[float | None]]
 
 
 def query_embedder() -> Callable[[str], np.ndarray]:
@@ -31,13 +31,12 @@ def get_text_search(
     query: Annotated[TextQuery, Query()],
     embed: Annotated[Callable[[str], np.ndarray], Depends(query_embedder)],
 ) -> TextMatches:
-    found = text_search(query, embed, data().text_vectors)
+    found = text_search(query, embed, data().text_index)
+    modes = np.where(np.isfinite(found.modes), found.modes, None)
     return TextMatches(
-        galaxies=object_ids(data().tokens)
-        .take(found.galaxies.numpy(force=True))
-        .to_pylist(),
+        galaxies=object_ids(data().tokens).take(found.galaxies).to_pylist(),
         scores=found.scores.tolist(),
-        contributions=dict(zip(MODES, found.contributions.T.tolist())),
+        modality_scores=dict(zip(MODES, modes.T.tolist())),
     )
 
 
@@ -50,10 +49,8 @@ def get_text_search_download(
     query: Annotated[TextQuery, Query()],
     embed: Annotated[Callable[[str], np.ndarray], Depends(query_embedder)],
 ) -> Response:
-    found = text_search(query, embed, data().text_vectors)
+    found = text_search(query, embed, data().text_index)
     return Response(
-        text_search_ecsv(
-            found.galaxies.numpy(force=True), found.scores.numpy(force=True), query
-        ),
+        text_search_ecsv(found.galaxies, found.scores, query),
         media_type="text/plain",
     )

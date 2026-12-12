@@ -1,8 +1,10 @@
 [project]
 name = "alphauniverse-web"
-version = "0.0.1"
-description = "Website for alphaUniverse"
+version = "0.1.0"
+description = "alphaUniverse website"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
     { name = "Hanbang Wu", email = "hanbang.wu@mail.utoronto.ca" },
     { name = "Biprateep Dey", email = "b.dey@utoronto.ca" },
@@ -24,7 +26,7 @@ dev = [
     "threadpoolctl>=3.3.0",
 ]
 server = [
-    "alphauniverse[text]",
+    "alphauniverse",
     "astropy>=6.1.0",
     "fastapi[standard]>=0.115.0",
     "modal>=1.2.0",
@@ -45,61 +47,9 @@ build = [
     "umap-learn>=0.5.5",
     "wandb>=0.17.2",
 ]
-docs = [
-    "bokeh>=3.3.0",
-    "furo>=2024.1.29",
-    "sphinx>=7.3.2",
-    "sphinxcontrib-bibtex>=2.6.2",
-    "sphinxcontrib-openapi>=0.8.2",
-]
 
 [tool.uv]
 package = false
 
 [tool.uv.sources]
-alphauniverse = { git = "https://github.com/hanbangwu/alphauniverse", branch = "library" }
-
-[tool.pytest.ini_options]
-testpaths = ["tests"]
-pythonpath = ["."]
-addopts = "-q --strict-markers --import-mode=importlib"
-norecursedirs = [
-    "*.egg",
-    ".*",
-    "_darcs",
-    "CVS",
-    "dist",
-    "node_modules",
-    "venv",
-    "{arch}",
-]
-
-[tool.importlinter]
-root_packages = ["alphauniverse", "server"]
-include_external_packages = true
-
-[[tool.importlinter.contracts]]
-name = "The server imports no build code"
-type = "forbidden"
-source_modules = ["server.main"]
-forbidden_modules = [
-    "alphauniverse.build",
-    "alphauniverse.*.build",
-    "server.*.build",
-    "fla",
-    "kernels",
-    "matplotlib",
-    "scipy",
-    "sklearn",
-    "torchvision",
-    "umap",
-    "wandb",
-]
-
-[tool.pyright]
-venvPath = "."
-venv = ".venv"
-pythonVersion = "3.12"
-
-[tool.ruff.lint]
-extend-select = ["FIX"]
+alphauniverse = { git = "https://github.com/hanbangwu/alphauniverse", branch = "main" }

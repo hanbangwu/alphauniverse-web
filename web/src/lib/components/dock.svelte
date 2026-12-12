@@ -68,7 +68,7 @@
           {#snippet child({ props })}
             <Button
               {...props}
-              href="/docs"
+              href="https://alphauniverse.readthedocs.io"
               target="_blank"
               variant="ghost"
               size="icon"

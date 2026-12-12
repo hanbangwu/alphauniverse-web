@@ -1,8 +1,6 @@
-__pycache__/
-.cache/
-artifacts/
-wandb/
-
+__pycache__
+.cache
+wandb
 .DS_Store
 .idea
 .vscode

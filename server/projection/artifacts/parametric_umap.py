@@ -23,7 +23,7 @@ from umap import UMAP
 from umap.umap_ import find_ab_params, fuzzy_simplicial_set
 
 from server.config import points, server_artifact
-from server.projection.build.library_products import encoded
+from server.projection.artifacts.library_products import encoded
 from server.projection.store import FULL_POINTS_STORE, MEAN_POINTS_STORE
 
 BATCH = 1024

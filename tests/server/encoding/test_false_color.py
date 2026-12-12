@@ -3,7 +3,7 @@ from collections.abc import Callable
 import numpy as np
 import pytest
 from aion.fourm.modality_info import MODALITY_INFO
-from alphauniverse.predictions.build import aion_predictions
+from alphauniverse.predictions.artifacts import aion_predictions
 
 from server.encoding.false_color import image_lattice, spectrum_lattice
 

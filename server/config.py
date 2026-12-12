@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Literal
+from typing import Literal, get_args
 
 import numpy as np
 import pyarrow as pa
@@ -10,8 +10,9 @@ from alphauniverse.config import (
     DATASET_HSC_SUFFIX,
     DATASET_LS_SUFFIX,
     DATASET_SDSS_SUFFIX,
+    MODES,
     REDSHIFT,
-    TOKEN_GRAMS,
+    TokenMode,
 )
 
 SERVER_DIR = Path("/cache")
@@ -35,7 +36,13 @@ CATALOGS: dict[str, Catalog] = {
 }
 
 Projection = Literal["any_position", "mean", "full"]
+TOKEN_GRAMS = {
+    mode: (mode, f"{mode}_anywhere") if mode in get_args(TokenMode) else (mode,)
+    for mode in MODES
+}
+GRAM_NAMES = tuple(name for names in TOKEN_GRAMS.values() for name in names)
 ANYWHERE_GRAMS = tuple(names[-1] for names in TOKEN_GRAMS.values())
+SEARCH_RANK = 256
 
 LS_PROPERTIES = ("radius", "r_magnitude", "axis_ratio")
 SPECTRAL_PROPERTIES = ("halpha_ew", "dn4000")
@@ -66,7 +73,7 @@ SERVER_ARTIFACTS: dict[str, str] = {
     "parametric_umap": "pt",
     "any_position_points": "parquet",
     "properties": "parquet",
-    **{f"token_search_{name}": "arrow" for name in ANYWHERE_GRAMS},
+    **{f"token_search_{name}": "arrow" for name in GRAM_NAMES},
 }
 
 

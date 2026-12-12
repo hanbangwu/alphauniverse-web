@@ -19,7 +19,7 @@ def products() -> Iterator[Fakes]:
 @pytest.fixture(scope="module")
 def random_weights() -> Iterator[None]:
     from aion.codecs import config as codec_config
-    from alphauniverse.encoding.build import encode as encode_module
+    from alphauniverse.encoding.artifacts import encode as encode_module
 
     configs = Path(__file__).parent / "aion"
 

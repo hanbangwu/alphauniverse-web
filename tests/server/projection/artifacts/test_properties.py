@@ -8,11 +8,11 @@ from alphauniverse.config import (
     REDSHIFT_COLUMNS,
     TOKEN_SURVEYS,
 )
-from alphauniverse.predictions.build import aion_predictions
+from alphauniverse.predictions.artifacts import aion_predictions
 from datasets import Dataset
 
 from server.config import CENTRAL, PROBED, PROPERTIES
-from server.projection.build import properties
+from server.projection.artifacts import properties
 from tests.products import FakeParquet, Fakes, forget
 
 LABELED = 30
@@ -106,9 +106,8 @@ def test_properties_hold_each_measured_value_and_a_prediction_for_every_galaxy(
         )[None]
     }
     monkeypatch.setattr(aion_predictions, "bin_values", bins.get)
-    monkeypatch.setattr(
-        products.joint_embedding, "saved", rng.normal(size=(galaxies, 4))
-    )
+    features = rng.normal(size=(galaxies, 4))
+    monkeypatch.setattr(properties, "joint_embedding", lambda: features)
     forget()
 
     properties.generate_properties()

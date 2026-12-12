@@ -5,7 +5,7 @@ paths:
 
 # Tests
 
-- `tests/` tests the `server/` code against the fake stores of `tests/products.py`, and nothing else: benchmarks have no tests. It is hermetic: no Modal, no network, no production artifacts. Checks on the real artifacts do not belong here.
+- `tests/` tests the `server/` code against the fake stores of `tests/products.py`, and nothing else. It is hermetic: no Modal, no network, no production artifacts. Checks on the real artifacts do not belong here.
 - One test file per source file, at the same path under `tests/server/` (`server/search/export.py` is tested by `tests/server/search/test_export.py`), testing its functions and loaders directly.
 - A module that runs AION or its codecs is tested with them built with random weights from configs vendored in `tests/`; no test downloads weights. The suite runs with the `build` group, as CI runs it.
 - Each module's `test_routes.py` holds only the HTTP contract of its routes: status codes, content types and response shapes.

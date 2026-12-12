@@ -4,8 +4,8 @@ import numpy as np
 import pyarrow as pa
 import pytest
 
-from server.projection.build import parametric_umap as umap_module
-from server.projection.build.parametric_umap import stream
+from server.projection.artifacts import parametric_umap as umap_module
+from server.projection.artifacts.parametric_umap import stream
 from tests.products import Fakes, fakes, identifiers, populate, using
 
 GALAXIES = 4

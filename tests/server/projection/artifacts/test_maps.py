@@ -1,4 +1,4 @@
-from server.projection.build import maps
+from server.projection.artifacts import maps
 from tests.products import GALAXIES, Fakes
 
 

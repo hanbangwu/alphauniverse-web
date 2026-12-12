@@ -15,7 +15,7 @@ SERVING_MAX_INPUTS = 16
 SERVING_MAX_CONTAINERS = 1
 SERVING_SCALEDOWN_WINDOW = 5 * 60
 SERVING_ENVIRONMENT = {"OPENBLAS_NUM_THREADS": "1"}
-DATA_REVISION = "246db880706381e3123eb6364fa103f14f59c99e"
+DATA_REVISION = "f95f2aa67fa4e9195b8d7a18617887b6c8b7d057"
 
 app = modal.App("alphauniverse")
 
@@ -41,13 +41,28 @@ build_image = (
 
 @app.function(
     image=build_image,
+    gpu="L4",
+    cpu=4,
+    memory=(16 * 1024, 64 * 1024),
+    timeout=24 * 60 * 60,
+    volumes={CACHE_PATH: cache_volume},
+)
+def generate_token_search() -> None:
+    from server.projection.artifacts.token_search import generate_token_search
+
+    generate_token_search()
+    cache_volume.commit()
+
+
+@app.function(
+    image=build_image,
     cpu=4,
     memory=(8 * 1024, 32 * 1024),
     timeout=60 * 60,
     volumes={CACHE_PATH: cache_volume},
 )
 def generate_properties() -> None:
-    from server.projection.build.properties import generate_properties
+    from server.projection.artifacts.properties import generate_properties
 
     generate_properties()
     cache_volume.commit()
@@ -61,7 +76,7 @@ def generate_properties() -> None:
     volumes={CACHE_PATH: cache_volume},
 )
 def generate_maps() -> None:
-    from server.projection.build.maps import generate_maps
+    from server.projection.artifacts.maps import generate_maps
 
     generate_maps()
     cache_volume.commit()
@@ -77,7 +92,7 @@ def generate_maps() -> None:
     secrets=[modal.Secret.from_name("wandb-secret")],
 )
 def generate_projections() -> None:
-    from server.projection.build.parametric_umap import generate_projections
+    from server.projection.artifacts.parametric_umap import generate_projections
 
     generate_projections()
     cache_volume.commit()
